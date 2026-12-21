@@ -187,3 +187,19 @@ def test_listar_paginado_com_total(client):
     assert len(resp.json()) == 2
     assert resp.headers["x-total-count"] == "3"
     assert set(resp.json()[0]) == {"id", "loja", "data_emissao", "qtd_itens", "total", "ficticia"}
+
+
+def test_gastos_da_conta_demo(tmp_path):
+    with TestClient(create_app(Settings(db_path=tmp_path / "t.db"), calculadora=CalcFalsa())) as c:
+        h = {"Authorization": f"Bearer {c.post('/auth/demo').json()['token']}"}
+        resp = c.get("/gastos", headers=h)
+        assert resp.status_code == 200, resp.text
+        g = resp.json()
+        assert g["notas_lidas"] == 2
+        assert float(g["total"]) > 0
+        assert float(g["total_anterior_mesmo_periodo"]) >= 0
+        assert {c_["categoria"] for c_ in g["categorias"]} >= {"alimentos", "bebidas"}
+        assert any(p["produto"] == "Arroz branco tipo 1, 5 kg" for p in g["precos"])
+        assert g["dica"] is not None
+        assert len(g["ultimas_notas"]) == 4
+        assert c.get("/gastos?mes=2026-13", headers=h).status_code == 422

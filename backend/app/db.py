@@ -111,7 +111,8 @@ class Banco:
     def salvar_nota(self, registro: NotaProcessada, usuario_id: int | None = None) -> int:
         agora = _agora()
         dados = registro.model_copy(update={"id": None, "criado_em": agora}).model_dump_json()
-        data = registro.nota.data_emissao.isoformat() if registro.nota.data_emissao else agora.isoformat()
+        # Guardada em UTC para comparar intervalos como texto.
+        data = (registro.nota.data_emissao or agora).astimezone(timezone.utc).isoformat()
         with closing(self._conectar()) as con, con:
             cur = con.execute(
                 "INSERT INTO notas (criado_em, origem, chave, dados, usuario_id, data_emissao) VALUES (?, ?, ?, ?, ?, ?)",
@@ -142,7 +143,7 @@ class Banco:
             linhas = con.execute(
                 "SELECT id, dados FROM notas WHERE usuario_id = ? AND data_emissao >= ? AND data_emissao < ? "
                 "ORDER BY data_emissao",
-                (usuario_id, inicio.isoformat(), fim.isoformat()),
+                (usuario_id, inicio.astimezone(timezone.utc).isoformat(), fim.astimezone(timezone.utc).isoformat()),
             ).fetchall()
         return [self._registro(r) for r in linhas]
 
