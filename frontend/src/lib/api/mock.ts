@@ -5,11 +5,18 @@
  */
 import { r2 } from "@/lib/format";
 import { decodificar } from "@/lib/chave";
-import { CHAVE_GIRASSOL, EMPRESAS, EXEMPLO_ID, GASTOS_DEMO, NOTAS_DEMO, acumular, notaExemplo } from "./fixtures";
+import { CHAVE_GIRASSOL, EMPRESAS, EXEMPLO_ID, GASTOS_DEMO, NOTAS_DEMO, notaExemplo } from "./fixtures";
+import { csvNotas } from "@/lib/csv";
+import { aplicarCorrecoes, chaveRegra, type CorrecaoGuardada } from "./mock-correcao";
 import { lerExemploMock, listaExemplos } from "./mock-exemplos";
-import { ApiError, type Conta, type Gastos, type NotaResultado, type NotaResumo, type NotinhaApi, type Regime, type Sessao, type Usuario } from "./types";
+import { gastosDeResumos } from "./resumo";
+import { ApiError, type Conta, type CorrecaoItem, type FiltroNotas, type Gastos, type NcmOpcao, type NotaResultado, type NotaResumo, type NotinhaApi, type Regime, type Sessao, type Usuario } from "./types";
 
 const DB_KEY = "notinha.mock.db";
+
+/** recorte da tabela oficial (capítulos de varejo), carregado só quando alguém busca */
+let ncmCache: Promise<NcmOpcao[]> | null = null;
+const tabelaNcm = () => (ncmCache ??= import("./ncm-varejo.json").then((m) => m.default as NcmOpcao[]));
 const DEMO: Usuario = { id: "demo", nome: "Visitante", email: "demo@notinha.app", demo: true };
 
 interface ContaMock {
@@ -17,6 +24,12 @@ interface ContaMock {
   senhaHash: string;
   notas: string[];
   criado_em?: string;
+  /** data de emissão de cada nota lida (no mock todas são o mesmo cupom) */
+  datas?: Record<string, string>;
+  /** correções por nota e número do item */
+  correcoes?: Record<string, Record<number, CorrecaoGuardada>>;
+  /** regra aprendida: descrição do cupom normalizada -> correção */
+  regras?: Record<string, CorrecaoItem>;
 }
 interface DbMock {
   contas: Record<string, ContaMock>;
@@ -73,12 +86,62 @@ function exigirEscrita(token: string) {
 }
 
 /** No mock, qualquer leitura devolve a nota de exemplo (o provedor demo do backend faz o mesmo). */
-function salvarLeitura(token: string): NotaResultado {
+function salvarLeitura(token: string, regime?: Regime): NotaResultado {
   const { conta, db } = exigirEscrita(token);
   const id = `nota-${crypto.randomUUID().slice(0, 8)}`;
-  conta!.notas.unshift(id);
+  const c = conta!;
+  c.notas.unshift(id);
+  (c.datas ??= {})[id] = agoraSp();
+  // regras aprendidas valem para as notas novas, como no backend
+  const base = notaExemplo(id, regime);
+  const herdadas: Record<number, CorrecaoGuardada> = {};
+  for (const it of base.nota.itens) {
+    const regra = c.regras?.[chaveRegra(it.descricao)];
+    if (regra) herdadas[it.numero] = { ...regra, de_regra: true };
+  }
+  if (Object.keys(herdadas).length) (c.correcoes ??= {})[id] = herdadas;
   gravarDb(db);
-  return notaExemplo(id);
+  return notaDaConta(c, id, regime);
+}
+
+/** "2026-12-21T18:05:00-03:00": agora, no fuso de São Paulo */
+function agoraSp(): string {
+  const d = new Date(Date.now() - 3 * 3600_000);
+  return d.toISOString().slice(0, 19) + "-03:00";
+}
+
+/** A nota de uma conta do mock: o cupom de exemplo com a data e as correções dela. */
+function notaDaConta(conta: ContaMock, id: string, regime?: Regime): NotaResultado {
+  const base = notaExemplo(id, regime);
+  const data = conta.datas?.[id];
+  const datada = data ? { ...base, criado_em: data, nota: { ...base.nota, data_emissao: data } } : base;
+  return aplicarCorrecoes(datada, conta.correcoes?.[id]);
+}
+
+/** Na demo, cada nota da lista abre o cupom de exemplo com a loja e a data dela. */
+function notaDemo(id: string, regime?: Regime): NotaResultado | null {
+  const r = NOTAS_DEMO.find((n) => String(n.id) === id);
+  if (!r) return null;
+  const base = notaExemplo(id, regime);
+  if (id === EXEMPLO_ID) return base;
+  return { ...base, criado_em: r.data_emissao, nota: { ...base.nota, data_emissao: r.data_emissao, emitente: { ...base.nota.emitente, nome: r.loja } } };
+}
+
+const diaDe = (iso: string) => iso.slice(0, 10);
+
+function filtrar(notas: NotaResumo[], f: FiltroNotas, itensDe: (n: NotaResumo) => { nome?: string | null; descricao: string }[]) {
+  if (f.de && !/^\d{4}-\d{2}-\d{2}$/.test(f.de)) throw new ApiError(422, "Data inicial mal formada (use AAAA-MM-DD).");
+  if (f.ate && !/^\d{4}-\d{2}-\d{2}$/.test(f.ate)) throw new ApiError(422, "Data final mal formada (use AAAA-MM-DD).");
+  if (f.de && f.ate && f.de > f.ate) throw new ApiError(422, "A data inicial é depois da final.");
+  const termo = normalizar(f.busca ?? "");
+  return notas.filter((n) => {
+    const d = diaDe(n.data_emissao);
+    if (f.de && d < f.de) return false;
+    if (f.ate && d > f.ate) return false;
+    if (!termo) return true;
+    if (normalizar(n.loja).includes(termo)) return true;
+    return itensDe(n).some((i) => normalizar(`${i.nome ?? ""} ${i.descricao}`).includes(termo));
+  });
 }
 
 function resumo(n: NotaResultado): NotaResumo {
@@ -92,8 +155,10 @@ function resumo(n: NotaResultado): NotaResumo {
   };
 }
 
-function gastosDaConta(ids: string[]): Gastos {
-  const notas = ids.map((id) => notaExemplo(id));
+function gastosDaConta(conta: ContaMock | undefined, mes?: string): Gastos {
+  const todas = (conta?.notas ?? []).map((id) => notaDaConta(conta!, id));
+  const base = gastosDeResumos(todas.map(resumo), new Date(), mes);
+  const notas = todas.filter((n) => (n.nota.data_emissao ?? "").startsWith(base.mes));
   const total = r2(notas.reduce((s, n) => s + Number(n.nota.total), 0));
   const porCat = new Map<string, number>();
   for (const n of notas) {
@@ -103,18 +168,10 @@ function gastosDaConta(ids: string[]): Gastos {
     }
   }
   return {
-    mes: "2026-12",
-    ate_dia: 21,
+    ...base,
     total: total.toFixed(2),
-    total_anterior_mesmo_periodo: "0",
-    variacao_pct: "0",
-    notas_lidas: notas.length,
     imposto_federal_estimado: r2(notas.reduce((s, n) => s + Number(n.impostos?.total_hoje ?? 0), 0)).toFixed(2),
-    acumulado: { atual: acumular(notas.map((n) => [14, Number(n.nota.total)] as [number, number]), 21), anterior: [] },
     categorias: [...porCat].map(([categoria, t]) => ({ categoria: categoria as Gastos["categorias"][number]["categoria"], total: t.toFixed(2), variacao_pct: "0" })),
-    precos: [],
-    ultimas_notas: notas.slice(0, 4).map(resumo),
-    dica: null,
   };
 }
 
@@ -156,23 +213,23 @@ export const mockApi: NotinhaApi = {
     gravarDb(db);
   },
 
-  async lerFoto(token) {
+  async lerFoto(token, _f, regime) {
     await espera(600);
-    return salvarLeitura(token);
+    return salvarLeitura(token, regime);
   },
 
-  async lerXml(token) {
+  async lerXml(token, _f, regime) {
     await espera(400);
-    return salvarLeitura(token);
+    return salvarLeitura(token, regime);
   },
 
-  async lerQr(token, url) {
+  async lerQr(token, url, regime) {
     await espera(400);
     exigirEscrita(token);
     if (!/sefaz\.rs\.gov\.br|svrs\.rs\.gov\.br/i.test(url)) {
       throw new ApiError(422, "Por enquanto só lemos o link da NFC-e do RS (SVRS). Para outros estados, envie a foto do cupom.");
     }
-    return salvarLeitura(token);
+    return salvarLeitura(token, regime);
   },
 
   async lerChave(token, texto, regime) {
@@ -218,18 +275,21 @@ export const mockApi: NotinhaApi = {
     return { ...notaExemplo(EXEMPLO_ID, regime), id: null };
   },
 
-  async listarNotas(token, busca) {
+  async listarNotas(token, filtro = {}) {
     await espera(150);
     const { usuario, conta } = quem(token);
-    const todas = usuario.demo ? NOTAS_DEMO : (conta?.notas ?? []).map((id) => resumo(notaExemplo(id)));
-    const termo = normalizar(busca ?? "");
-    if (!termo) return todas;
-    return todas.filter((n) => {
-      if (normalizar(n.loja).includes(termo)) return true;
-      // as notas do mock são todas o cupom de exemplo: busca também nos itens dele
-      const itens = n.id === EXEMPLO_ID || !usuario.demo ? notaExemplo(String(n.id)).nota.itens : [];
-      return itens.some((i) => normalizar(`${i.nome ?? ""} ${i.descricao}`).includes(termo));
-    });
+    const todas = usuario.demo ? NOTAS_DEMO : (conta?.notas ?? []).map((id) => resumo(notaDaConta(conta!, id)));
+    // as notas do mock são o cupom de exemplo: a busca também olha os itens dele
+    const achadas = filtrar(todas, filtro, (n) => (usuario.demo ? notaDemo(String(n.id))! : notaDaConta(conta!, String(n.id))).nota.itens);
+    const offset = filtro.offset ?? 0;
+    return { notas: achadas.slice(offset, offset + (filtro.limite ?? 50)), total: achadas.length };
+  },
+
+  async exportarNotasCsv(token, filtro = {}) {
+    await espera(200);
+    const { usuario, conta } = quem(token);
+    const { notas } = await mockApi.listarNotas(token, { ...filtro, limite: 5000, offset: 0 });
+    return csvNotas(notas.map((n) => (usuario.demo ? notaDemo(String(n.id))! : notaDaConta(conta!, String(n.id)))));
   },
 
   async excluirNota(token, id) {
@@ -238,6 +298,8 @@ export const mockApi: NotinhaApi = {
     const antes = conta!.notas.length;
     conta!.notas = conta!.notas.filter((n) => n !== String(id));
     if (conta!.notas.length === antes) throw new ApiError(404, "Nota não encontrada.");
+    delete conta!.datas?.[String(id)];
+    delete conta!.correcoes?.[String(id)];
     gravarDb(db);
   },
 
@@ -245,15 +307,64 @@ export const mockApi: NotinhaApi = {
     await espera(120);
     const id = String(idBruto);
     const { usuario, conta } = quem(token);
-    const minha = usuario.demo ? id === EXEMPLO_ID : (conta?.notas.includes(id) ?? false) || id === EXEMPLO_ID;
-    if (!minha) throw new ApiError(404, "Nota não encontrada.");
-    return notaExemplo(id, regime);
+    if (usuario.demo) {
+      const n = notaDemo(id, regime);
+      if (!n) throw new ApiError(404, "Nota não encontrada.");
+      return n;
+    }
+    if (!conta?.notas.includes(id)) throw new ApiError(404, "Nota não encontrada.");
+    return notaDaConta(conta, id, regime);
   },
 
-  async gastos(token) {
+  async corrigirItem(token, idBruto, numero, correcao) {
+    await espera(300);
+    const id = String(idBruto);
+    const { conta, db } = exigirEscrita(token);
+    const c = conta!;
+    if (!c.notas.includes(id)) throw new ApiError(404, "Nota não encontrada.");
+    const nota = notaDaConta(c, id);
+    const item = nota.nota.itens.find((i) => i.numero === numero);
+    if (!item) throw new ApiError(404, `A nota não tem item ${numero}.`);
+    const limpa: CorrecaoItem = {};
+    if (correcao.nome !== undefined) limpa.nome = correcao.nome.trim().slice(0, 80) || item.nome || undefined;
+    if (correcao.categoria !== undefined) limpa.categoria = correcao.categoria;
+    if (correcao.ncm !== undefined) {
+      const ncm = correcao.ncm.replace(/\D/g, "");
+      if (ncm.length !== 8) throw new ApiError(422, "O NCM tem 8 dígitos.");
+      if (!(await tabelaNcm()).some((n) => n.ncm === ncm)) throw new ApiError(422, `O NCM ${ncm} não existe na tabela oficial.`);
+      limpa.ncm = ncm;
+    }
+    if (!Object.keys(limpa).length) throw new ApiError(422, "Informe ncm, c_class_trib, categoria ou nome.");
+    const porNota = ((c.correcoes ??= {})[id] ??= {});
+    const anterior = porNota[numero] ?? {};
+    porNota[numero] = { ...anterior, ...limpa, de_regra: false };
+    const { de_regra: _r, ...regra } = porNota[numero];
+    void _r;
+    (c.regras ??= {})[chaveRegra(item.descricao)] = regra;
+    gravarDb(db);
+    return notaDaConta(c, id, nota.impostos?.premissas.regime);
+  },
+
+  async buscarNcm(_token, busca) {
+    await espera(120);
+    const t = busca.trim();
+    if (t.length < 2) throw new ApiError(422, "Digite pelo menos 2 caracteres.");
+    const tabela = await tabelaNcm();
+    const dig = t.replace(/[.\s]/g, "");
+    if (/^\d+$/.test(dig)) return tabela.filter((n) => n.ncm.startsWith(dig)).slice(0, 20);
+    const palavras = normalizar(t).split(/\s+/);
+    const achados = tabela.filter((n) => palavras.every((p) => normalizar(`${n.descricao} ${n.caminho ?? ""}`).includes(p)));
+    // folha primeiro: quem tem a palavra na descrição vem antes de quem só tem no caminho
+    const naFolha = (n: NcmOpcao) => palavras.every((p) => normalizar(n.descricao).includes(p));
+    return [...achados.filter(naFolha), ...achados.filter((n) => !naFolha(n))].slice(0, 20);
+  },
+
+  async gastos(token, mes) {
     await espera(200);
     const { usuario, conta } = quem(token);
-    return usuario.demo ? GASTOS_DEMO : gastosDaConta(conta?.notas ?? []);
+    if (mes && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new ApiError(422, "Mês inválido (use AAAA-MM).");
+    if (usuario.demo) return !mes || mes === GASTOS_DEMO.mes ? GASTOS_DEMO : gastosDeResumos(NOTAS_DEMO, new Date(), mes);
+    return gastosDaConta(conta, mes);
   },
 
   async obterConta(token): Promise<Conta> {

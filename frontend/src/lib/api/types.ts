@@ -183,6 +183,36 @@ export interface NotaResumo {
   ficticia: boolean;
 }
 
+/** Filtro de GET /notas: datas YYYY-MM-DD, inclusivas, por data de emissão. */
+export interface FiltroNotas {
+  busca?: string;
+  de?: string;
+  ate?: string;
+  limite?: number;
+  offset?: number;
+}
+
+/** Uma página da lista; `total` vem do X-Total-Count e já respeita o filtro. */
+export interface PaginaNotas {
+  notas: NotaResumo[];
+  total: number;
+}
+
+/** Linha da tabela oficial de NCM (GET /ncm?busca=). */
+export interface NcmOpcao {
+  ncm: string;
+  descricao: string;
+  caminho?: string | null;
+}
+
+/** Correção manual de um item (PATCH /notas/{id}/itens/{n}); vira regra da conta. */
+export interface CorrecaoItem {
+  nome?: string;
+  categoria?: Categoria;
+  ncm?: string;
+  c_class_trib?: string;
+}
+
 export interface PontoDia {
   dia: number;
   valor: Decimal;
@@ -227,7 +257,11 @@ export interface NotinhaApi {
   /** completa (status "processada") se for NFC-e do RS; senão "parcial": id null, itens [] e chave_info */
   lerChave(token: string, chave: string, regime?: Regime): Promise<NotaResultado>;
   lerExemplo(token: string, regime?: Regime): Promise<NotaResultado>;
-  listarNotas(token: string, busca?: string): Promise<NotaResumo[]>;
+  listarNotas(token: string, filtro?: FiltroNotas): Promise<PaginaNotas>;
+  /** CSV com uma linha por item (separador ;, decimal com vírgula, UTF-8 com BOM) */
+  exportarNotasCsv(token: string, filtro?: FiltroNotas): Promise<Blob>;
+  corrigirItem(token: string, id: Id, numero: number, correcao: CorrecaoItem): Promise<NotaResultado>;
+  buscarNcm(token: string, busca: string): Promise<NcmOpcao[]>;
   excluirNota(token: string, id: Id): Promise<void>;
   obterNota(token: string, id: Id, regime?: Regime): Promise<NotaResultado>;
 

@@ -128,15 +128,43 @@ export function notaExemplo(id: string = EXEMPLO_ID, regime: Regime = "lucro_rea
   };
 }
 
-export const NOTAS_DEMO: NotaResumo[] = [
-  { id: "demo-2012", loja: "Mercado Girassol", data_emissao: "2026-12-20T10:12:00-03:00", qtd_itens: 14, total: "210.80", ficticia: true },
-  { id: "demo-1812", loja: "Hortifruti Pé de Fruta", data_emissao: "2026-12-18T17:30:00-03:00", qtd_itens: 9, total: "58.90", ficticia: true },
-  { id: "demo-1612", loja: "Atacado Serra Azul", data_emissao: "2026-12-16T11:05:00-03:00", qtd_itens: 31, total: "312.40", ficticia: true },
-  { id: EXEMPLO_ID, loja: "Mercado Girassol", data_emissao: "2026-12-14T18:42:07-03:00", qtd_itens: 8, total: "136.60", ficticia: true },
-];
-
 const DEZ: [number, number][] = [[2, 248.9], [4, 41.2], [7, 64.15], [9, 187.62], [11, 23.8], [14, 136.6], [16, 312.4], [18, 58.9], [20, 210.8]];
 const NOV: [number, number][] = [[1, 180.4], [5, 96.3], [8, 264.9], [10, 35.7], [13, 142.8], [15, 61.2], [17, 228.6], [20, 187.9]];
+const NOV_RESTO: [number, number][] = [[23, 152.3], [26, 88.4], [29, 203.1]];
+const OUT: [number, number][] = [[3, 221.5], [9, 47.8], [14, 176.2], [18, 93.6], [22, 258.4], [27, 64.9], [30, 139.7]];
+
+/** Lojas fictícias da conta demo. */
+const LOJAS = ["Mercado Girassol", "Hortifruti Pé de Fruta", "Atacado Serra Azul", "Padaria Trigo Bom", "Farmácia Bem Viver", "Açougue Boi Manso", "Mercadinho da Esquina"];
+
+const FIXAS: Record<string, NotaResumo> = {
+  "2026-12-20": { id: "demo-2012", loja: "Mercado Girassol", data_emissao: "2026-12-20T10:12:00-03:00", qtd_itens: 14, total: "210.80", ficticia: true },
+  "2026-12-18": { id: "demo-1812", loja: "Hortifruti Pé de Fruta", data_emissao: "2026-12-18T17:30:00-03:00", qtd_itens: 9, total: "58.90", ficticia: true },
+  "2026-12-16": { id: "demo-1612", loja: "Atacado Serra Azul", data_emissao: "2026-12-16T11:05:00-03:00", qtd_itens: 31, total: "312.40", ficticia: true },
+  "2026-12-14": { id: EXEMPLO_ID, loja: "Mercado Girassol", data_emissao: "2026-12-14T18:42:07-03:00", qtd_itens: 8, total: "136.60", ficticia: true },
+};
+
+function notasDoMes(ano: number, mes: number, compras: [number, number][]): NotaResumo[] {
+  return compras.map(([dia, v], k) => {
+    const d = `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+    return (
+      FIXAS[d] ?? {
+        id: `demo-${d.replaceAll("-", "")}`,
+        loja: LOJAS[(dia + k) % LOJAS.length],
+        data_emissao: `${d}T${String(9 + ((dia * 7) % 10)).padStart(2, "0")}:${String((dia * 13) % 60).padStart(2, "0")}:00-03:00`,
+        qtd_itens: Math.max(2, Math.round(v / 9)),
+        total: v.toFixed(2),
+        ficticia: true,
+      }
+    );
+  });
+}
+
+/** 27 notas fictícias de outubro a dezembro de 2026, mais recente primeiro (as de dezembro batem com o gráfico). */
+export const NOTAS_DEMO: NotaResumo[] = [
+  ...notasDoMes(2026, 12, DEZ),
+  ...notasDoMes(2026, 11, [...NOV, ...NOV_RESTO]),
+  ...notasDoMes(2026, 10, OUT),
+].sort((a, b) => b.data_emissao.localeCompare(a.data_emissao));
 
 export function acumular(compras: [number, number][], ateDia: number) {
   const out: { dia: number; valor: string }[] = [];
@@ -172,7 +200,7 @@ export const GASTOS_DEMO: Gastos = {
     { produto: "Feijão carioca (1 kg)", categoria: "alimentos", historico: hist([9.29, 8.99, 8.79, 8.49]) },
     { produto: "Sabão em pó (1,6 kg)", categoria: "limpeza", historico: hist([22.9, 23.9, 22.9, 22.9]) },
   ],
-  ultimas_notas: NOTAS_DEMO,
+  ultimas_notas: NOTAS_DEMO.slice(0, 4),
   dica: {
     titulo: "Arroz e refrigerante subiram mais de 10%",
     texto: "desde setembro. Em 2027 o arroz fica sem imposto federal; o refrigerante passa a pagar Imposto Seletivo e tende a subir mais.",
