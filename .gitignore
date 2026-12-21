@@ -7,3 +7,4 @@ __pycache__/
 .next/
 calculadora/vendor/
 backend/data/
+backend/exemplos/locais/
