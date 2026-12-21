@@ -132,6 +132,12 @@ class Premissas(BaseModel):
     notas: list[str] = Field(default_factory=list)
 
 
+class MotivoTratamento(BaseModel):
+    codigo: str  # exportacao_imune, cesta_basica, hortifruti, isento, imune, reducao_60, aliquota_zero, padrao...
+    rotulo: str  # curto, para o selo
+    detalhe: str  # frase para a dica
+
+
 class ImpostoItem(BaseModel):
     numero: int
     descricao: str
@@ -147,6 +153,7 @@ class ImpostoItem(BaseModel):
     imposto_seletivo: Decimal | None = None
     ano_2027: Decimal | None = None
     tratamento_2027: Tratamento2027 | None = None
+    motivo_2027: MotivoTratamento | None = None
     estado_calculadora: str | None = None
     avisos: list[str] = Field(default_factory=list)
 
@@ -160,6 +167,7 @@ class ComparacaoImpostos(BaseModel):
     diferenca: Decimal
     itens_calculados: int
     itens_sem_calculo: int
+    motivo_sem_imposto: str | None = None  # quando hoje e 2027 são ambos zero
     avisos: list[str] = Field(default_factory=list)
 
 
@@ -185,7 +193,8 @@ class NotaProcessada(BaseModel):
     id: int | None = None
     criado_em: datetime | None = None
     status: Literal["processada", "parcial"]
-    ficticia: bool = False
+    ficticia: bool = False  # só o que nós inventamos
+    origem: Literal["usuario", "ficticia", "exemplo_publico"] = "usuario"
     nota: Nota
     impostos: ComparacaoImpostos | None = None
     chave_info: "ChaveInfo | None" = None

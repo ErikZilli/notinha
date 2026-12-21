@@ -40,4 +40,4 @@ async def ler(
         if nota is None:
             raise ErroApi(404, "Exemplo não encontrado", f"O arquivo do exemplo '{id_}' não abriu.")
     nota = nota.model_copy(update={"avisos": [*nota.avisos, f"Exemplo público: {entrada.fonte}."]}, deep=True)
-    return await processar(c, nota, regime, None if usuario.demo else usuario.id, ficticia=True)
+    return await processar(c, nota, regime, None if usuario.demo else usuario.id, origem="exemplo_publico")

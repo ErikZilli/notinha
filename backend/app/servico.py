@@ -1,5 +1,6 @@
 """Fluxo comum das leituras: classificar, calcular hoje x 2027 e salvar."""
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi.concurrency import run_in_threadpool
 
@@ -55,13 +56,14 @@ async def classificar(ctx: Contexto, nota: Nota, usuario_id: int | None = None) 
 
 
 async def processar(
-    ctx: Contexto, nota: Nota, regime: str | None, usuario_id: int | None, ficticia: bool = False
+    ctx: Contexto, nota: Nota, regime: str | None, usuario_id: int | None,
+    origem: Literal["usuario", "ficticia", "exemplo_publico"] = "usuario",
 ) -> NotaProcessada:
     """Com usuario_id salva e devolve com id; sem, só calcula (id None)."""
     await classificar(ctx, nota, usuario_id)
     impostos = await comparar(nota, ctx.calculadora, premissas_padrao(ctx.settings, regime))
     registro = NotaProcessada(
-        status="processada", ficticia=ficticia, nota=nota, impostos=impostos, criado_em=datetime.now(timezone.utc)
+        status="processada", ficticia=origem == "ficticia", origem=origem, nota=nota, impostos=impostos, criado_em=datetime.now(timezone.utc)
     )
     if usuario_id is None:
         return registro
@@ -82,7 +84,7 @@ async def garantir_conta_demo(ctx: Contexto) -> tuple[dict, str]:
     if await run_in_threadpool(banco.contar_notas, linha["id"]) != len(originais):
         await run_in_threadpool(banco.apagar_notas_do_usuario, linha["id"])
         for nota in originais:
-            await processar(ctx, nota, None, linha["id"], ficticia=True)
+            await processar(ctx, nota, None, linha["id"], origem="ficticia")
     token = novo_token()
     await run_in_threadpool(banco.criar_sessao, linha["id"], token)
     return linha, token

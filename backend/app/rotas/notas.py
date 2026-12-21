@@ -50,6 +50,7 @@ class NotaResumo(BaseModel):
     qtd_itens: int
     total: Decimal
     ficticia: bool
+    origem: str = "usuario"
 
 
 def resumo(r: NotaProcessada) -> NotaResumo:
@@ -60,6 +61,7 @@ def resumo(r: NotaProcessada) -> NotaResumo:
         qtd_itens=len(r.nota.itens),
         total=r.nota.total if r.nota.total is not None else sum((i.valor_total for i in r.nota.itens), Decimal("0")),
         ficticia=r.ficticia,
+        origem=r.origem,
     )
 
 
@@ -159,7 +161,7 @@ async def post_foto(
         nota = await c.provedor.ler_cupom(conteudo, tipo)
     except ValueError as exc:
         raise ErroApi(422, "Imagem inválida", f"Não consegui ler a imagem: {exc}.") from exc
-    return criado(await processar(c, nota, regime, usuario.id, ficticia=c.provedor.nome == "demo"))
+    return criado(await processar(c, nota, regime, usuario.id, origem="ficticia" if c.provedor.nome == "demo" else "usuario"))
 
 
 @router.post("/chave", status_code=201, response_model=NotaProcessada)
@@ -222,7 +224,7 @@ async def post_exemplo(
     """Nota de exemplo do provedor demo. Nunca grava (id null): quem quer guardar usa /exemplos/{id}/ler."""
     validar_regime(regime)
     nota = await ProvedorDemo().ler_cupom(b"exemplo", "image/png")
-    return await processar(ctx(request), nota, regime, None, ficticia=True)
+    return await processar(ctx(request), nota, regime, None, origem="ficticia")
 
 
 @router.get("/{id_}", response_model=NotaProcessada)

@@ -20,6 +20,7 @@ from app.calculadora.client import (
     ResultadoItem,
 )
 from app.config import Settings
+from app.impostos.motivos import hoje_sem_debito, motivo_2027
 from app.models import ComparacaoImpostos, ImpostoItem, Item, Nota, Premissas
 
 REGIMES: dict[str, Decimal] = {
@@ -103,8 +104,12 @@ def _classificacao(item: Item) -> _Classif | None:
 
 
 def _hoje(item: Item, classif: _Classif, premissas: Premissas) -> tuple[Decimal, str]:
+    if (item.cfop or "").startswith("7"):
+        return ZERO, "nota"  # exportação: imune a PIS/Cofins (CF art. 149, § 2º, I)
     if item.v_pis is not None or item.v_cofins is not None:
         return _q((item.v_pis or ZERO) + (item.v_cofins or ZERO)), "nota"
+    if hoje_sem_debito(item.cfop, item.cst_pis):
+        return ZERO, "nota"
     if classif.c_class_trib in CLASSES_PIS_COFINS_ZERO_HOJE:
         return ZERO, "premissa"
     return _q(item.valor_total * premissas.aliquota_pis_cofins / 100), "premissa"
@@ -203,14 +208,28 @@ async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -
         linha.cbs, linha.ibs, linha.imposto_seletivo = r.v_cbs, r.v_ibs, r.v_is
         linha.ano_2027 = _q((r.v_cbs or ZERO) + (r.v_ibs or ZERO) + (r.v_is or ZERO))
         linha.tratamento_2027 = _tratamento(r)
-        linha.hoje, linha.fonte_hoje = _hoje(por_numero[linha.numero], classifs[linha.numero], premissas)  # type: ignore[assignment]
+        item, cl = por_numero[linha.numero], classifs[linha.numero]
+        linha.motivo_2027 = motivo_2027(cl.cst, cl.c_class_trib, item.cfop, linha.tratamento_2027, r.p_red_cbs)
+        linha.hoje, linha.fonte_hoje = _hoje(item, cl, premissas)  # type: ignore[assignment]
+        motivo_hoje = hoje_sem_debito(item.cfop, item.cst_pis) if linha.hoje == ZERO else None
+        if motivo_hoje:
+            linha.avisos.append(motivo_hoje)
         if linha.hoje > por_numero[linha.numero].valor_total:
             linha.avisos.append("PIS/Cofins informado na nota é maior que o valor do item: confira o XML (comum em nota de teste).")
         total_hoje += linha.hoje
         total_2027 += linha.ano_2027
         calculados += 1
 
+    motivo_sem_imposto = None
+    if calculados and total_hoje == ZERO and total_2027 == ZERO:
+        calc_linhas = [lin for lin in linhas if lin.ano_2027 is not None]
+        if all(lin.motivo_2027 and lin.motivo_2027.codigo == "exportacao_imune" for lin in calc_linhas):
+            motivo_sem_imposto = "Exportação: imune a PIS/Cofins hoje e a CBS/IBS em 2027."
+        else:
+            motivo_sem_imposto = ("Sem imposto federal sobre consumo hoje e em 2027: itens com alíquota zero, "
+                                  "isenção ou imunidade.")
     return ComparacaoImpostos(
+        motivo_sem_imposto=motivo_sem_imposto,
         premissas=premissas,
         itens=linhas,
         total_hoje=_q(total_hoje),

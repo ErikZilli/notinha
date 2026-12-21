@@ -54,6 +54,7 @@ class ResumoNota(BaseModel):
     qtd_itens: int
     total: Decimal
     ficticia: bool
+    origem: str = "usuario"
 
 
 class Gastos(BaseModel):
@@ -119,7 +120,7 @@ def _chave_produto(nome: str) -> str:
 
 def resumo_nota(r: NotaProcessada) -> ResumoNota:
     return ResumoNota(id=r.id or 0, loja=r.nota.emitente.nome or "Loja", data_emissao=r.nota.data_emissao,
-                      qtd_itens=len(r.nota.itens), total=_total(r), ficticia=r.ficticia)
+                      qtd_itens=len(r.nota.itens), total=_total(r), ficticia=r.ficticia, origem=r.origem)
 
 
 def calcular_gastos(notas: list[NotaProcessada], mes: str, hoje: datetime) -> Gastos:

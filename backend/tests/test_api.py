@@ -187,7 +187,7 @@ def test_listar_paginado_com_total(client):
     resp = client.get("/notas?limite=2&offset=0")
     assert len(resp.json()) == 2
     assert resp.headers["x-total-count"] == "3"
-    assert set(resp.json()[0]) == {"id", "loja", "data_emissao", "qtd_itens", "total", "ficticia"}
+    assert set(resp.json()[0]) == {"id", "loja", "data_emissao", "qtd_itens", "total", "ficticia", "origem"}
 
 
 def test_gastos_da_conta_demo(tmp_path):

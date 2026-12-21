@@ -30,6 +30,9 @@ class CalcFalsa:
                 itens.append(ResultadoItem(i.numero, "INCONSISTENCIA_ENTRADA",
                                            erros=[ErroItem("REG-011", "NCM não vinculada", "NCM 99999999 não vinculada")]))
                 continue
+            if i.cst in ("400", "410"):  # isento/imune: a calculadora não devolve grupo de CBS
+                itens.append(ResultadoItem(i.numero, "CALCULO_SIMULADO", p_cbs=Decimal("10.40")))
+                continue
             zero = i.c_class_trib in ("200003", "200014")
             cbs = Decimal("0.00") if zero else (i.base_calculo * CBS).quantize(Decimal("0.01"))
             ibs = Decimal("0.00") if zero else (i.base_calculo * Decimal("0.001")).quantize(Decimal("0.01"))
