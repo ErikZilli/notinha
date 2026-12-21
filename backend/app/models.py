@@ -116,3 +116,11 @@ class ComparacaoImpostos(BaseModel):
     itens_calculados: int
     itens_sem_calculo: int
     avisos: list[str] = Field(default_factory=list)
+
+
+class NotaProcessada(BaseModel):
+    id: int | None = None
+    criado_em: datetime | None = None
+    status: Literal["processada", "precisa_webview"]
+    nota: Nota
+    impostos: ComparacaoImpostos | None = None
