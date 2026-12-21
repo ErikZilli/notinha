@@ -28,8 +28,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (sessao === null) router.replace("/entrar");
   }, [sessao, router]);
 
-  if (!sessao) return null;
-
+  // sempre renderiza {children} (validação de navegação instantânea do Next); só a parte da conta espera a sessão
   async function sair() {
     const token = sessao?.token;
     limparSessao();
@@ -52,16 +51,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
-          <div className="side-user">
-            <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
-            <div>
-              <b>{sessao.usuario.nome}</b>
-              <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+          {sessao && (
+            <div className="side-user">
+              <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
+              <div>
+                <b>{sessao.usuario.nome}</b>
+                <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+              </div>
+              <button type="button" className="icon-btn" onClick={sair} aria-label="Sair">
+                <Icon id="i-logout" size={17} />
+              </button>
             </div>
-            <button type="button" className="icon-btn" onClick={sair} aria-label="Sair">
-              <Icon id="i-logout" size={17} />
-            </button>
-          </div>
+          )}
           <div className="side-foot">
             <b>Projeto de portfólio.</b>
             <br />
@@ -72,21 +73,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="main">
           <header className="mtop">
             <Logo />
-            <div className="acc">
-              <button type="button" className="avatar" aria-expanded={menu} aria-label={`Conta de ${sessao.usuario.nome}`} onClick={() => setMenu((m) => !m)}>
-                {iniciais(sessao.usuario.nome)}
-              </button>
-              {menu && (
-                <div className="acc-menu">
-                  <b>{sessao.usuario.nome}</b>
-                  <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
-                  <button type="button" className="btn btn-ghost" onClick={sair}>
-                    <Icon id="i-logout" size={16} />
-                    Sair
-                  </button>
-                </div>
-              )}
-            </div>
+            {sessao && (
+              <div className="acc">
+                <button type="button" className="avatar" aria-expanded={menu} aria-label={`Conta de ${sessao.usuario.nome}`} onClick={() => setMenu((m) => !m)}>
+                  {iniciais(sessao.usuario.nome)}
+                </button>
+                {menu && (
+                  <div className="acc-menu">
+                    <b>{sessao.usuario.nome}</b>
+                    <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+                    <button type="button" className="btn btn-ghost" onClick={sair}>
+                      <Icon id="i-logout" size={16} />
+                      Sair
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </header>
           <div className="content">{children}</div>
         </div>
