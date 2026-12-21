@@ -73,9 +73,10 @@ async def listar(
     response: Response,
     limite: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
+    busca: str | None = Query(None, max_length=100),
     usuario: Usuario = Depends(usuario_atual),
 ) -> list[NotaResumo]:
-    notas, total = await run_in_threadpool(ctx(request).banco.listar_notas, usuario.id, limite, offset)
+    notas, total = await run_in_threadpool(ctx(request).banco.listar_notas, usuario.id, limite, offset, busca)
     response.headers["X-Total-Count"] = str(total)
     return [resumo(n) for n in notas]
 
@@ -209,3 +210,10 @@ async def get_nota(
         impostos = await comparar(registro.nota, c.calculadora, premissas_padrao(c.settings, regime))
         registro = registro.model_copy(update={"impostos": impostos})
     return registro
+
+
+@router.delete("/{id_}", status_code=204)
+async def apagar_nota(request: Request, id_: int, usuario: Usuario = Depends(usuario_que_grava)) -> Response:
+    if not await run_in_threadpool(ctx(request).banco.apagar_nota, id_, usuario.id):
+        raise ErroApi(404, "Nota não encontrada", f"Não existe nota com id {id_} na sua conta.")
+    return Response(status_code=204)

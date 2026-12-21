@@ -147,3 +147,30 @@ def test_sair_da_demo_nao_derruba_outros_visitantes(client):
     assert client.post("/auth/sair", headers=_auth(t1)).status_code == 204
     assert client.get("/conta", headers=_auth(t1)).status_code == 401
     assert client.get("/conta", headers=_auth(t2)).status_code == 200
+
+
+def test_apagar_nota(client):
+    t, outro = _cadastrar(client), _cadastrar(client, email="bia@exemplo.com", nome="Bia")
+    id_ = client.post("/notas/exemplo", headers=_auth(t)).json()["id"]
+    assert client.delete(f"/notas/{id_}", headers=_auth(outro)).status_code == 404
+    assert client.delete(f"/notas/{id_}", headers=_auth(t)).status_code == 204
+    assert client.get(f"/notas/{id_}", headers=_auth(t)).status_code == 404
+    assert client.delete(f"/notas/{id_}", headers=_auth(t)).status_code == 404
+
+
+def test_apagar_nota_demo_403(client):
+    t = _demo(client)
+    id_ = client.get("/notas", headers=_auth(t)).json()[0]["id"]
+    assert client.delete(f"/notas/{id_}", headers=_auth(t)).status_code == 403
+
+
+def test_busca_por_loja_e_item_sem_acento(client):
+    t = _demo(client)
+    todas = client.get("/notas", headers=_auth(t))
+    assert int(todas.headers["X-Total-Count"]) == 4
+    resp = client.get("/notas", params={"busca": "feijao"}, headers=_auth(t))  # item "Feijão preto"
+    assert resp.status_code == 200 and 0 < int(resp.headers["X-Total-Count"]) <= 4
+    loja = todas.json()[0]["loja"]
+    assert int(client.get("/notas", params={"busca": loja.upper()[:6]}, headers=_auth(t)).headers["X-Total-Count"]) >= 1
+    assert client.get("/notas", params={"busca": "xyz-nada"}, headers=_auth(t)).json() == []
+    assert client.get("/notas", params={"busca": "100%_"}, headers=_auth(t)).json() == []  # curinga do LIKE escapado

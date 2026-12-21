@@ -2,6 +2,7 @@
 import hashlib
 import json
 import sqlite3
+import unicodedata
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -36,12 +37,22 @@ CREATE TABLE IF NOT EXISTS cache_cnpj (
     salvo_em TEXT NOT NULL
 );
 """
-_COLUNAS_NOVAS_NOTAS = {"usuario_id": "INTEGER", "data_emissao": "TEXT"}
+_COLUNAS_NOVAS_NOTAS = {"usuario_id": "INTEGER", "data_emissao": "TEXT", "busca": "TEXT"}
 DURACAO_SESSAO = timedelta(days=30)
 
 
 def _agora() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def normalizar_busca(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+
+
+def _texto_busca(registro: NotaProcessada) -> str:
+    n = registro.nota
+    partes = [n.emitente.nome or ""] + [f"{i.descricao} {i.nome or ''}" for i in n.itens]
+    return normalizar_busca(" | ".join(partes))
 
 
 def hash_token(token: str) -> str:
@@ -59,6 +70,8 @@ class Banco:
                 if coluna not in existentes:
                     con.execute(f"ALTER TABLE notas ADD COLUMN {coluna} {tipo}")  # nomes fixos, sem input externo
             con.execute("CREATE INDEX IF NOT EXISTS ix_notas_usuario ON notas (usuario_id, data_emissao)")
+            for id_, dados in con.execute("SELECT id, dados FROM notas WHERE busca IS NULL").fetchall():
+                con.execute("UPDATE notas SET busca = ? WHERE id = ?", (_texto_busca(NotaProcessada.model_validate_json(dados)), id_))
 
     def _conectar(self) -> sqlite3.Connection:
         con = sqlite3.connect(self._caminho)
@@ -136,8 +149,8 @@ class Banco:
         data = (registro.nota.data_emissao or agora).astimezone(timezone.utc).isoformat()
         with closing(self._conectar()) as con, con:
             cur = con.execute(
-                "INSERT INTO notas (criado_em, origem, chave, dados, usuario_id, data_emissao) VALUES (?, ?, ?, ?, ?, ?)",
-                (agora.isoformat(), registro.nota.origem, registro.nota.chave, dados, usuario_id, data),
+                "INSERT INTO notas (criado_em, origem, chave, dados, usuario_id, data_emissao, busca) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (agora.isoformat(), registro.nota.origem, registro.nota.chave, dados, usuario_id, data, _texto_busca(registro)),
             )
             return int(cur.lastrowid or 0)
 
@@ -150,12 +163,19 @@ class Banco:
             linha = con.execute(sql, params).fetchone()
         return self._registro(linha) if linha else None
 
-    def listar_notas(self, usuario_id: int, limite: int = 50, offset: int = 0) -> tuple[list[NotaProcessada], int]:
+    def listar_notas(
+        self, usuario_id: int, limite: int = 50, offset: int = 0, busca: str | None = None
+    ) -> tuple[list[NotaProcessada], int]:
+        filtro, params = "usuario_id = ?", [usuario_id]
+        if busca and busca.strip():
+            termo = normalizar_busca(busca.strip()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            filtro += " AND busca LIKE ? ESCAPE '\\'"
+            params.append(f"%{termo}%")
         with closing(self._conectar()) as con:
-            total = con.execute("SELECT COUNT(*) FROM notas WHERE usuario_id = ?", (usuario_id,)).fetchone()[0]
+            total = con.execute(f"SELECT COUNT(*) FROM notas WHERE {filtro}", params).fetchone()[0]  # filtro fixo
             linhas = con.execute(
-                "SELECT id, dados FROM notas WHERE usuario_id = ? ORDER BY data_emissao DESC, id DESC LIMIT ? OFFSET ?",
-                (usuario_id, limite, offset),
+                f"SELECT id, dados FROM notas WHERE {filtro} ORDER BY data_emissao DESC, id DESC LIMIT ? OFFSET ?",
+                (*params, limite, offset),
             ).fetchall()
         return [self._registro(r) for r in linhas], int(total)
 
@@ -167,6 +187,10 @@ class Banco:
                 (usuario_id, inicio.astimezone(timezone.utc).isoformat(), fim.astimezone(timezone.utc).isoformat()),
             ).fetchall()
         return [self._registro(r) for r in linhas]
+
+    def apagar_nota(self, id_: int, usuario_id: int) -> bool:
+        with closing(self._conectar()) as con, con:
+            return con.execute("DELETE FROM notas WHERE id = ? AND usuario_id = ?", (id_, usuario_id)).rowcount > 0
 
     def apagar_notas_do_usuario(self, usuario_id: int) -> None:
         with closing(self._conectar()) as con, con:
