@@ -4,6 +4,12 @@
 
 Next.js 16 + TypeScript. Três telas (Ler nota, Resultado da nota, Meus gastos) e cadastro/login simples com o botão **Testar sem cadastro** (conta de demonstração, só leitura). Visual: `../design/mockup.html`.
 
+## Telas
+
+Ler nota (foto, XML, link do QR, chave de 44 dígitos e exemplos públicos), Resultado da nota, Meus gastos,
+Minhas notas (busca, abrir, excluir), Minha conta (dados, senha, sair, excluir) e a página 404.
+Os exemplos públicos do modo mock saem de `backend/exemplos/publicos` (`python scripts/gerar_exemplos.py`).
+
 ## Rodar
 
 ```bash
@@ -32,5 +38,6 @@ $env:NEXT_PUBLIC_API_MODE="http"; npm run dev
 ```bash
 npx playwright install chromium   # uma vez
 npm run test:e2e                   # fluxo demo, demo só leitura e cadastro, em 1440 e 390 px
-node e2e/prints.mjs                # com o dev server no ar: prints do mockup e do app em e2e/prints/
+node e2e/prints.mjs                # com o dev server no ar: prints do mockup e do app em e2e/prints/ (app: só o app)
+node e2e/http-smoke.mjs            # com o app em modo http: cadastro, exemplos, notas e conta contra o backend real
 ```
