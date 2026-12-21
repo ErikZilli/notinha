@@ -1,0 +1,370 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { CatIcon, Icon } from "@/components/Icons";
+import { api, ApiError, type Gastos } from "@/lib/api";
+import { CATEGORIAS, brl, mesCurto, nomeMes, num, partesData, pct, toNum } from "@/lib/format";
+import { useSessao } from "@/lib/sessao";
+
+export default function MeusGastos() {
+  const sessao = useSessao();
+  const token = sessao?.token;
+  const [dados, setDados] = useState<Gastos | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let vivo = true;
+    api
+      .gastos(token)
+      .then((g) => vivo && setDados(g))
+      .catch((e: unknown) => vivo && setErro(e instanceof ApiError ? e.message : "Não consegui carregar seus gastos."));
+    return () => {
+      vivo = false;
+    };
+  }, [token]);
+
+  if (erro) {
+    return (
+      <section className="screen" aria-label="Meus gastos">
+        <div className="alert" role="alert">
+          <Icon id="i-alert" size={17} />
+          {erro}
+        </div>
+      </section>
+    );
+  }
+  if (!dados) return <section className="screen" aria-label="Meus gastos" aria-busy="true" />;
+  if (dados.notas_lidas === 0) {
+    return (
+      <section className="screen" aria-label="Meus gastos">
+        <div className="card empty">
+          <h2>Seus gastos aparecem aqui</h2>
+          <p>Leia a primeira nota do mês para ver total, categorias e variação de preço.</p>
+          <Link className="btn btn-primary" href="/ler">
+            <Icon id="i-scan" size={17} />
+            Ler nota
+          </Link>
+        </div>
+      </section>
+    );
+  }
+  return <Painel g={dados} />;
+}
+
+function Painel({ g }: { g: Gastos }) {
+  const [ano, mes] = g.mes.split("-").map(Number);
+  const mesAnterior = nomeMes(mes === 1 ? 12 : mes - 1);
+  const total = toNum(g.total);
+  const anterior = toNum(g.total_anterior_mesmo_periodo);
+  const variacao = toNum(g.variacao_pct);
+  const [inteiro, centavos] = num(total).split(",");
+  const cats = [...g.categorias].sort((a, b) => toNum(b.total) - toNum(a.total));
+  const maior = cats[0];
+  const [avisar, setAvisar] = useState(false);
+  const precosRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <section className="screen" aria-label="Meus gastos">
+      <div className="ph">
+        <div>
+          <div className="kick">Meus gastos</div>
+          <h1>
+            {nomeMes(mes)[0].toUpperCase() + nomeMes(mes).slice(1)} de {ano}
+          </h1>
+          <p>
+            Do dia 1 ao dia {g.ate_dia}, em {g.notas_lidas} {g.notas_lidas === 1 ? "nota lida" : "notas lidas"}.
+          </p>
+        </div>
+      </div>
+
+      <div className="g-top">
+        <div className="card">
+          <div className="hero-row">
+            <div className="hero-t">
+              <span>Gasto no mês até agora</span>
+              <b>
+                R$ {inteiro}
+                <small>,{centavos}</small>
+              </b>
+              {anterior > 0 && (
+                <>
+                  <span className={`delta ${variacao > 0 ? "up" : variacao < 0 ? "down" : "flat"}`}>
+                    {variacao > 0 ? "▲" : variacao < 0 ? "▼" : "="} {pct(Math.abs(variacao))} vs {mesAnterior}
+                  </span>
+                  <span style={{ marginLeft: 6 }}>mesmo período: {brl(anterior)}</span>
+                </>
+              )}
+            </div>
+            <div className="lg">
+              <span>
+                <i style={{ background: "var(--primary)" }} />
+                {nomeMes(mes)[0].toUpperCase() + nomeMes(mes).slice(1)}
+              </span>
+              {g.acumulado.anterior.length > 0 && (
+                <span>
+                  <i style={{ background: "#b9c0d4" }} />
+                  {mesAnterior[0].toUpperCase() + mesAnterior.slice(1)}
+                </span>
+              )}
+            </div>
+          </div>
+          <Grafico g={g} mes={mes} />
+        </div>
+
+        <div className="card ai">
+          <div className="ai-h">
+            <div className="ai-av">
+              <Icon id="i-spark" />
+            </div>
+            Dica da semana
+          </div>
+          <div className="bubble">
+            {g.dica ? (
+              <>
+                <b>{g.dica.titulo}</b> {g.dica.texto}
+              </>
+            ) : (
+              "Leia mais algumas notas e eu aponto o que subiu, o que baixou e o que muda com a reforma."
+            )}
+          </div>
+          <div className="ai-acts">
+            <button type="button" onClick={() => precosRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              Ver o histórico
+            </button>
+            <button type="button" aria-pressed={avisar} onClick={() => setAvisar((v) => !v)}>
+              {avisar ? "Aviso ligado" : "Avisar quando baixar"}
+            </button>
+          </div>
+          <div className="mini">
+            {maior && (
+              <div>
+                <span>Maior gasto</span>
+                <b>
+                  {CATEGORIAS[maior.categoria].nome}, {brl(toNum(maior.total))}
+                </b>
+              </div>
+            )}
+            <div>
+              <span>Notas lidas no mês</span>
+              <b>{g.notas_lidas}</b>
+            </div>
+            <div>
+              <span>Imposto federal estimado</span>
+              <b>{brl(toNum(g.imposto_federal_estimado))}</b>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-t">
+          <h2>Por categoria</h2>
+          <span className="s">anel = parte do total do mês</span>
+        </div>
+        <Aneis g={g} total={total} />
+      </div>
+
+      <div className="g-bot">
+        <div className="card" ref={precosRef}>
+          <div className="card-t">
+            <h2>Preço do mesmo produto</h2>
+            <span className="s">{faixaMeses(g)}, nas suas compras</span>
+          </div>
+          {g.precos.length ? <Precos g={g} /> : <p className="tax-na">Leia o mesmo produto em notas diferentes para comparar o preço.</p>}
+        </div>
+        <div className="card">
+          <div className="card-t">
+            <h2>Últimas notas</h2>
+            <span className="s">{nomeMes(mes)}</span>
+          </div>
+          <div className="notes">
+            {g.ultimas_notas.map((n) => {
+              const d = partesData(n.data_emissao);
+              return (
+                <div className="note" key={n.id}>
+                  <div className="d">
+                    <b>{d?.dia ?? ""}</b>
+                    <span>{d ? mesCurto(d.mes) : ""}</span>
+                  </div>
+                  <div>
+                    <strong>{n.loja}</strong>
+                    <small>
+                      {n.qtd_itens} itens{n.ficticia ? " · loja fictícia" : ""}
+                    </small>
+                  </div>
+                  <div className="v">{brl(toNum(n.total))}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <p className="disclaimer">Projeto de portfólio. Lojas, cupons e valores de exemplo são fictícios. Impostos são estimativas.</p>
+    </section>
+  );
+}
+
+function faixaMeses(g: Gastos) {
+  const h = g.precos[0]?.historico ?? [];
+  if (h.length < 2) return "por mês";
+  const m = (s: string) => mesCurto(Number(s.split("-")[1]));
+  return `${m(h[0].mes)} a ${m(h[h.length - 1].mes)}`;
+}
+
+/** Menor passo "redondo" que cobre o máximo em 4 faixas (1284 vira 350, eixo até 1.400). */
+function passoEixo(max: number) {
+  const base = [1, 1.5, 2, 2.5, 3.5, 5, 7.5];
+  for (let e = 1; e < 7; e++) for (const b of base) if (b * 10 ** e * 4 >= max) return b * 10 ** e;
+  return 10 ** 7;
+}
+
+function Grafico({ g, mes }: { g: Gastos; mes: number }) {
+  const W = 720;
+  const H = 230;
+  const P = { l: 46, r: 16, t: 16, b: 26 };
+  const atual = g.acumulado.atual.map((p) => [p.dia, toNum(p.valor)] as const);
+  const anterior = g.acumulado.anterior.map((p) => [p.dia, toNum(p.valor)] as const);
+  const passo = passoEixo(Math.max(1, ...atual.map((p) => p[1]), ...anterior.map((p) => p[1])));
+  const maxY = passo * 4;
+  const x = (d: number) => P.l + ((d - 1) / 30) * (W - P.l - P.r);
+  const y = (v: number) => H - P.b - (v / maxY) * (H - P.t - P.b);
+  const degraus = (pts: (readonly [number, number])[]) => pts.map((p, k) => (k ? `H${x(p[0])}V${y(p[1])}` : `M${x(p[0])},${y(p[1])}`)).join("");
+  const ultimo = atual[atual.length - 1] ?? [1, 0];
+  const linha = useRef<SVGPathElement>(null);
+  const mc = mesCurto(mes);
+
+  useEffect(() => {
+    const p = linha.current;
+    if (!p) return;
+    const L = p.getTotalLength();
+    p.style.transition = "none";
+    p.style.strokeDasharray = String(L);
+    p.style.strokeDashoffset = String(L);
+    p.getBoundingClientRect();
+    p.style.transition = "stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)";
+    p.style.strokeDashoffset = "0";
+  }, []);
+
+  return (
+    <div className="chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Gasto acumulado em ${nomeMes(mes)} comparado ao mês anterior`}>
+        <defs>
+          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#3d5afe" stopOpacity=".22" />
+            <stop offset="1" stopColor="#3d5afe" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 1, 2, 3, 4].map((k) => {
+          const v = k * passo;
+          return (
+            <g key={v}>
+              <line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#eef1f7" />
+              <text x={P.l - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#8b93a8">
+                {v === 0 ? "0" : `R$ ${v.toLocaleString("pt-BR")}`}
+              </text>
+            </g>
+          );
+        })}
+        {[1, 7, 14, 21, 28].map((d) => (
+          <text key={d} x={x(d)} y={H - 6} textAnchor="middle" fontSize="11" fill="#8b93a8">
+            {d} {mc}
+          </text>
+        ))}
+        <line x1={x(g.ate_dia)} x2={x(g.ate_dia)} y1={P.t} y2={y(0)} stroke="#d6dbe8" strokeDasharray="3 4" />
+        {anterior.length > 0 && <path d={degraus(anterior)} fill="none" stroke="#b9c0d4" strokeWidth="2" strokeDasharray="5 5" />}
+        {atual.length > 0 && (
+          <>
+            <path d={`${degraus(atual)}V${y(0)}H${x(1)}Z`} fill="url(#ga)" />
+            <path ref={linha} d={degraus(atual)} fill="none" stroke="#3d5afe" strokeWidth="2.6" strokeLinejoin="round" />
+          </>
+        )}
+        <circle cx={x(ultimo[0])} cy={y(ultimo[1])} r="9" fill="#3d5afe" opacity=".15" />
+        <circle cx={x(ultimo[0])} cy={y(ultimo[1])} r="4.5" fill="#fff" stroke="#3d5afe" strokeWidth="2.5" />
+      </svg>
+      <div className="tip-dot" style={{ left: `${(x(ultimo[0]) / W) * 100}%`, top: `${(y(ultimo[1]) / H) * 100}%` }}>
+        hoje, {brl(ultimo[1])}
+      </div>
+    </div>
+  );
+}
+
+function Aneis({ g, total }: { g: Gastos; total: number }) {
+  const C = 2 * Math.PI * 34;
+  const [cheio, setCheio] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setCheio(true), 60);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="rings">
+      {g.categorias.map((c) => {
+        const v = toNum(c.total);
+        const d = toNum(c.variacao_pct);
+        const meta = CATEGORIAS[c.categoria];
+        return (
+          <div className="ring" key={c.categoria}>
+            <div className="ring-g">
+              <svg viewBox="0 0 76 76" aria-hidden="true">
+                <circle className="bgc" cx="38" cy="38" r="34" />
+                <circle className="fg" cx="38" cy="38" r="34" stroke={meta.cor} strokeDasharray={C} strokeDashoffset={cheio ? C * (1 - v / (total || 1)) : C} />
+              </svg>
+              <div className="ci" style={{ background: meta.cor }}>
+                <Icon id={meta.icone} />
+              </div>
+            </div>
+            <span>{meta.nome}</span>
+            <b>{brl(v)}</b>
+            {d !== 0 && (
+              <small className={d > 0 ? "up" : "down"}>
+                {d > 0 ? "▲" : "▼"} {Math.abs(d).toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
+              </small>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Precos({ g }: { g: Gastos }) {
+  return (
+    <div className="pv">
+      {g.precos.map((pr) => {
+        const p = pr.historico.map((h) => toNum(h.preco));
+        const ult = p.length - 1;
+        const ch = (p[ult] / p[0] - 1) * 100;
+        const mn = Math.min(...p);
+        const rg = Math.max(...p) - mn || 1;
+        const passo = 108 / Math.max(ult, 1);
+        const pts = p.map((v, i) => `${i * passo + 2},${30 - ((v - mn) / rg) * 26}`).join(" ");
+        const cls = ch > 0.05 ? "up" : ch < -0.05 ? "down" : "flat";
+        const cor = cls === "up" ? "#d93a3f" : cls === "down" ? "#0f9f5a" : "#8b93a8";
+        const rotulo = cls === "flat" ? "estável" : `${ch > 0 ? "▲" : "▼"} ${Math.abs(ch).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+        const m = (s: string) => mesCurto(Number(s.split("-")[1]));
+        return (
+          <div className="pv-r" key={pr.produto}>
+            <CatIcon categoria={pr.categoria} />
+            <div style={{ minWidth: 0 }}>
+              <b>{pr.produto}</b>
+              <small>
+                {m(pr.historico[0].mes)} {brl(p[0])} → {m(pr.historico[ult].mes)} {brl(p[ult])}
+              </small>
+            </div>
+            <svg className="sp" viewBox="0 0 110 34" aria-hidden="true">
+              <polyline points={pts} fill="none" stroke={cor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+              <circle cx={ult * passo + 2} cy={30 - ((p[ult] - mn) / rg) * 26} r="3" fill={cor} />
+            </svg>
+            <div className="pv-v">
+              <b>{brl(p[ult])}</b>
+              <br />
+              <span className={`delta ${cls}`}>{rotulo}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
