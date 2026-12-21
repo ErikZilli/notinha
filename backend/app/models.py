@@ -6,6 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Origem = Literal["xml", "qr", "foto"]
+Categoria = Literal["alimentos", "bebidas", "limpeza", "higiene", "hortifruti", "padaria", "outros"]
+Tratamento2027 = Literal["zero", "reduzida", "padrao", "seletivo"]
 
 
 class IbsCbs(BaseModel):
@@ -34,12 +36,15 @@ class Classificacao(BaseModel):
     cst_ibscbs: str
     confianca: float = Field(ge=0, le=1)
     motivo: str
+    categoria: Categoria | None = None
     estimativa: bool = True
 
 
 class Item(BaseModel):
     numero: int
     descricao: str
+    nome: str | None = None  # nome amigável para a tela
+    categoria: Categoria | None = None
     codigo: str | None = None
     quantidade: Decimal = Decimal("1")
     unidade: str = "UN"
@@ -102,6 +107,7 @@ class ImpostoItem(BaseModel):
     ibs: Decimal | None = None
     imposto_seletivo: Decimal | None = None
     ano_2027: Decimal | None = None
+    tratamento_2027: Tratamento2027 | None = None
     estado_calculadora: str | None = None
     avisos: list[str] = Field(default_factory=list)
 
@@ -122,5 +128,6 @@ class NotaProcessada(BaseModel):
     id: int | None = None
     criado_em: datetime | None = None
     status: Literal["processada", "precisa_webview"]
+    ficticia: bool = False
     nota: Nota
     impostos: ComparacaoImpostos | None = None

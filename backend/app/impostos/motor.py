@@ -102,6 +102,17 @@ def _hoje(item: Item, classif: _Classif, premissas: Premissas) -> tuple[Decimal,
     return _q(item.valor_total * premissas.aliquota_pis_cofins / 100), "premissa"
 
 
+def _tratamento(r: ResultadoItem) -> str:
+    if r.v_is is not None:
+        return "seletivo"
+    red = r.p_red_cbs
+    if red is None:
+        return "zero" if r.v_cbs == ZERO else "padrao"
+    if red >= 100:
+        return "zero"
+    return "reduzida" if red > 0 else "padrao"
+
+
 async def _calcular(
     calc: Calculadora, base: OperacaoCalculo, itens: list[ItemCalculo]
 ) -> dict[int, ResultadoItem]:
@@ -180,6 +191,7 @@ async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -
             continue
         linha.cbs, linha.ibs, linha.imposto_seletivo = r.v_cbs, r.v_ibs, r.v_is
         linha.ano_2027 = _q((r.v_cbs or ZERO) + (r.v_ibs or ZERO) + (r.v_is or ZERO))
+        linha.tratamento_2027 = _tratamento(r)
         linha.hoje, linha.fonte_hoje = _hoje(por_numero[linha.numero], classifs[linha.numero], premissas)  # type: ignore[assignment]
         total_hoje += linha.hoje
         total_2027 += linha.ano_2027

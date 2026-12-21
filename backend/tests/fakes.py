@@ -22,7 +22,7 @@ class CalcFalsa:
         self.operacoes.append(op)
         itens = []
         for i in op.itens:
-            if i.ncm.startswith("2202") and i.imposto_seletivo is None:
+            if i.ncm.startswith(("2202", "2203")) and i.imposto_seletivo is None:
                 itens.append(ResultadoItem(i.numero, "INCONSISTENCIA_ENTRADA",
                                            erros=[ErroItem("REG-013", "IS", "Dados do Imposto Seletivo")]))
                 continue
@@ -30,7 +30,7 @@ class CalcFalsa:
                 itens.append(ResultadoItem(i.numero, "INCONSISTENCIA_ENTRADA",
                                            erros=[ErroItem("REG-011", "NCM não vinculada", "NCM 99999999 não vinculada")]))
                 continue
-            zero = i.c_class_trib == "200003"
+            zero = i.c_class_trib in ("200003", "200014")
             cbs = Decimal("0.00") if zero else (i.base_calculo * CBS).quantize(Decimal("0.01"))
             ibs = Decimal("0.00") if zero else (i.base_calculo * Decimal("0.001")).quantize(Decimal("0.01"))
             itens.append(ResultadoItem(i.numero, "CALCULO_SIMULADO", v_cbs=cbs, v_ibs=ibs,

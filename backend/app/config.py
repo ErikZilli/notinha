@@ -22,6 +22,9 @@ class Settings:
     # IBS de teste em 2027 e 2028: 0,05% estadual + 0,05% municipal (LC 214 arts. 343 e 344).
     ibs_uf_2027: Decimal = field(default_factory=lambda: _dec_env("NFIA_IBS_UF_2027", "0.05"))
     ibs_mun_2027: Decimal = field(default_factory=lambda: _dec_env("NFIA_IBS_MUN_2027", "0.05"))
+    cors_origens: list[str] = field(
+        default_factory=lambda: os.environ.get("NFIA_CORS", "http://localhost:3000").split(",")
+    )
     dh_fato_gerador_2027: str = field(
         default_factory=lambda: os.environ.get("NFIA_DH_2027", "2027-03-10T10:00:00-03:00")
     )
