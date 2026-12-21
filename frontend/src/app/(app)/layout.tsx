@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, Logo } from "@/components/Icons";
 import { SESSAO_EXPIRADA, api } from "@/lib/api";
+import { useInstalar } from "@/lib/pwa";
 import { gravarAvisoEntrada, limparSessao, useSessao } from "@/lib/sessao";
 
 const TELAS = [
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
+  const instalar = useInstalar();
 
   useEffect(() => {
     if (sessao === null) router.replace("/entrar");
@@ -85,6 +87,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
             )}
+            {instalar && (
+              <button type="button" className="btn btn-ghost btn-instalar" onClick={() => void instalar()}>
+                <Icon id="i-download" size={16} />
+                Instalar o app
+              </button>
+            )}
             <div className="side-foot">
               <b>Projeto de portfólio.</b>
               <br />
@@ -109,6 +117,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                       <Icon id="i-user" size={16} />
                       Minha conta
                     </Link>
+                    {instalar && (
+                      <button type="button" className="btn btn-ghost" onClick={() => void instalar()}>
+                        <Icon id="i-download" size={16} />
+                        Instalar o app
+                      </button>
+                    )}
                     <button type="button" className="btn btn-ghost" onClick={sair}>
                       <Icon id="i-logout" size={16} />
                       Sair

@@ -41,7 +41,7 @@ test("demo é só leitura: enviar foto mostra aviso", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByRole("button", { name: /Testar sem cadastro/ }).click();
   await expect(page).toHaveURL(/\/ler$/);
-  await page.getByLabel("Foto do cupom").setInputFiles({ name: "cupom.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff]) });
+  await page.locator("#arq-foto").setInputFiles({ name: "cupom.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff]) });
   await expect(page.getByRole("alert").filter({ hasText: "só leitura" })).toBeVisible();
 });
 

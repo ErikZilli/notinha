@@ -8,6 +8,7 @@ import { ChavePainel } from "@/components/ChavePainel";
 import { Leitura } from "@/components/Leitura";
 import { CHAVE_GIRASSOL, CHAVE_SP } from "@/lib/api/fixtures";
 import { dvConfere, mascarar, soDigitos } from "@/lib/chave";
+import { prepararFoto } from "@/lib/foto";
 import { api, ApiError, type NotaResultado } from "@/lib/api";
 import { gravarNotaAtual, useNotaAtual, useSessao } from "@/lib/sessao";
 
@@ -58,15 +59,16 @@ export default function LerNota() {
     }
   }
 
-  function lerArquivo(f: File | undefined, tipo: "foto" | "xml") {
-    if (!f || !token) return;
-    if (f.size > MAX_BYTES) {
-      setErro("O arquivo passa de 5 MB. Envie uma foto menor.");
+  async function lerArquivo(bruto: File | undefined, tipo: "foto" | "xml") {
+    if (!bruto || !token) return;
+    const ehXml = tipo === "xml" || /\.xml$/i.test(bruto.name) || bruto.type.includes("xml");
+    if (!ehXml && !bruto.type.startsWith("image/")) {
+      setErro("Envie uma imagem do cupom (JPG ou PNG) ou o XML da nota.");
       return;
     }
-    const ehXml = tipo === "xml" || /\.xml$/i.test(f.name) || f.type.includes("xml");
-    if (!ehXml && !f.type.startsWith("image/")) {
-      setErro("Envie uma imagem do cupom (JPG ou PNG) ou o XML da nota.");
+    const f = ehXml ? bruto : await prepararFoto(bruto);
+    if (f.size > MAX_BYTES) {
+      setErro("O arquivo passa de 5 MB. Envie uma foto menor.");
       return;
     }
     void ler(f.name, () => (ehXml ? api.lerXml(token, f) : api.lerFoto(token, f)));
@@ -120,8 +122,10 @@ export default function LerNota() {
             <Icon id="i-camera" />
           </div>
           <div>
-            <b>Arraste a foto do cupom</b>
-            <span>ou toque para abrir a câmera</span>
+            <b className="so-desk">Arraste a foto do cupom</b>
+            <b className="so-cel">Escolher foto da galeria</b>
+            <span className="so-desk">ou clique para escolher o arquivo</span>
+            <span className="so-cel">ou use a câmera logo abaixo</span>
           </div>
           {(lendo || nomeArquivo) && (
             <div className="file">
@@ -131,6 +135,23 @@ export default function LerNota() {
             </div>
           )}
         </label>
+        <div className="cam so-cel">
+          <input
+            id="arq-camera"
+            className="sr-only"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              void lerArquivo(e.target.files?.[0], "foto");
+              e.target.value = "";
+            }}
+          />
+          <label htmlFor="arq-camera" className="btn btn-lime cam-btn">
+            <Icon id="i-camera" size={19} />
+            Tirar foto do cupom agora
+          </label>
+        </div>
         <div className="alts">
           <label className="alt">
             <input id="arq-xml" type="file" accept=".xml,text/xml,application/xml" aria-label="XML da NF-e" onChange={(e) => lerArquivo(e.target.files?.[0], "xml")} />
