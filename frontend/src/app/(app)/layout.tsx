@@ -42,31 +42,33 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <div className="app">
         <aside className="side">
-          <Logo />
-          <nav className="nav" aria-label="Telas">
-            {TELAS.map((t) => (
-              <Link key={t.href} href={t.href} aria-current={atual(t.href)}>
-                <Icon id={t.icone} />
-                {t.nome}
-              </Link>
-            ))}
-          </nav>
-          {sessao && (
-            <div className="side-user">
-              <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
-              <div>
-                <b>{sessao.usuario.nome}</b>
-                <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+          <div className="side-in">
+            <Logo />
+            <nav className="nav" aria-label="Telas">
+              {TELAS.map((t) => (
+                <Link key={t.href} href={t.href} aria-current={atual(t.href)}>
+                  <Icon id={t.icone} />
+                  {t.nome}
+                </Link>
+              ))}
+            </nav>
+            {sessao && (
+              <div className="side-user">
+                <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
+                <div>
+                  <b>{sessao.usuario.nome}</b>
+                  <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+                </div>
+                <button type="button" className="icon-btn" onClick={sair} aria-label="Sair">
+                  <Icon id="i-logout" size={17} />
+                </button>
               </div>
-              <button type="button" className="icon-btn" onClick={sair} aria-label="Sair">
-                <Icon id="i-logout" size={17} />
-              </button>
+            )}
+            <div className="side-foot">
+              <b>Projeto de portfólio.</b>
+              <br />
+              Lojas, cupons e valores de exemplo são fictícios. Impostos são estimativas.
             </div>
-          )}
-          <div className="side-foot">
-            <b>Projeto de portfólio.</b>
-            <br />
-            Lojas, cupons e valores de exemplo são fictícios. Impostos são estimativas.
           </div>
         </aside>
 

@@ -22,8 +22,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 
 /* ---------- shell ---------- */
 .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;padding:26px 18px;display:flex;flex-direction:column;gap:28px;
+.side{align-self:stretch;
   background:rgba(255,255,255,.7);backdrop-filter:blur(16px);border-right:1px solid var(--line)}
+/* a coluna branca vai até o fim da página; o conteúdo fica preso no topo da tela */
+.side-in{position:sticky;top:0;height:100vh;padding:26px 18px;display:flex;flex-direction:column;gap:28px}
 .logo{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:800;font-size:21px;letter-spacing:-.03em}
 .logo-mark{width:34px;height:34px;border-radius:10px;background:var(--ink);display:grid;place-items:center;box-shadow:0 6px 14px -6px rgba(10,15,29,.6)}
 .logo-mark i{display:block;width:14px;height:17px;background:var(--lime);
