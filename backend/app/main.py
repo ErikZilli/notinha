@@ -13,7 +13,7 @@ from app.config import Settings
 from app.contexto import Contexto, ErroApi, problema
 from app.db import Banco
 from app.impostos.motor import Calculadora
-from app.rotas import auth, conta, gastos, notas
+from app.rotas import auth, conta, exemplos, gastos, notas
 from app.visao import ProvedorVisao, criar_provedor
 
 
@@ -74,6 +74,7 @@ def create_app(
     app.include_router(notas.router)
     app.include_router(gastos.router)
     app.include_router(conta.router)
+    app.include_router(exemplos.router)
     return app
 
 
