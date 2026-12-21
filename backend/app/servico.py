@@ -5,16 +5,27 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.auth import DEMO_EMAIL, DEMO_NOME, hash_senha, novo_token
 from app.contexto import Contexto
+from app.calculadora.client import CalculadoraIndisponivel
 from app.impostos.motor import comparar, premissas_padrao
+from app.impostos.por_ncm import ClassificadorPorNcm
 from app.models import Nota, NotaProcessada
 from app.visao.demo import notas_conta_demo
 
 
 async def classificar(ctx: Contexto, nota: Nota) -> None:
-    faltam = [i for i in nota.itens if i.classificacao is None and i.ncm is None]
+    faltam = [i for i in nota.itens if i.classificacao is None and i.ncm is None and i.nbs is None]
     if faltam:
         for item, cls in zip(faltam, await ctx.provedor.classificar_itens(faltam), strict=True):
             item.classificacao = cls
+    # NCM na nota, mas sem grupo IBS/CBS (as notas de hoje): cClassTrib pela tabela oficial.
+    so_ncm = [i for i in nota.itens if i.ncm and i.ibscbs is None and i.classificacao is None]
+    if so_ncm and hasattr(ctx.calculadora, "par_valido"):
+        por_ncm = ClassificadorPorNcm(ctx.calculadora)  # type: ignore[arg-type]
+        try:
+            for item in so_ncm:
+                item.classificacao = await por_ncm.classificar(item.ncm, item.cfop)  # type: ignore[arg-type]
+        except CalculadoraIndisponivel:
+            pass  # sem calculadora, o motor já marca os itens como fora da comparação
     for item in nota.itens:
         if item.classificacao is not None:
             item.categoria = item.categoria or item.classificacao.categoria

@@ -38,6 +38,7 @@ class Classificacao(BaseModel):
     motivo: str
     categoria: Categoria | None = None
     nome: str | None = None  # nome amigável sugerido pela IA
+    fonte: Literal["ia", "tabela", "usuario"] = "ia"  # tabela: NCM da nota cruzado com a tabela oficial
     estimativa: bool = True
 
 
@@ -135,7 +136,7 @@ class ImpostoItem(BaseModel):
     numero: int
     descricao: str
     valor: Decimal
-    fonte_classificacao: Literal["nota", "ia", "padrao"] | None = None
+    fonte_classificacao: Literal["nota", "ia", "tabela", "usuario", "padrao"] | None = None
     ncm: str | None = None
     nbs: str | None = None
     c_class_trib: str | None = None

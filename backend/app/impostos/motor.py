@@ -95,7 +95,7 @@ def _classificacao(item: Item) -> _Classif | None:
         return _Classif(item.ncm, g.cst, g.c_class_trib, "nota")
     c = item.classificacao
     if c is not None:
-        return _Classif(c.ncm, c.cst_ibscbs, c.c_class_trib, "ia")
+        return _Classif(c.ncm, c.cst_ibscbs, c.c_class_trib, c.fonte)
     return None
 
 
@@ -112,7 +112,7 @@ def _tratamento(r: ResultadoItem) -> str:
         return "seletivo"
     red = r.p_red_cbs
     if red is None:
-        return "zero" if r.v_cbs == ZERO else "padrao"
+        return "zero" if (r.v_cbs or ZERO) == ZERO else "padrao"  # imune/isento vem sem grupo de CBS
     if red >= 100:
         return "zero"
     return "reduzida" if red > 0 else "padrao"
@@ -201,6 +201,8 @@ async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -
         linha.ano_2027 = _q((r.v_cbs or ZERO) + (r.v_ibs or ZERO) + (r.v_is or ZERO))
         linha.tratamento_2027 = _tratamento(r)
         linha.hoje, linha.fonte_hoje = _hoje(por_numero[linha.numero], classifs[linha.numero], premissas)  # type: ignore[assignment]
+        if linha.hoje > por_numero[linha.numero].valor_total:
+            linha.avisos.append("PIS/Cofins informado na nota é maior que o valor do item: confira o XML (comum em nota de teste).")
         total_hoje += linha.hoje
         total_2027 += linha.ano_2027
         calculados += 1

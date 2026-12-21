@@ -11,6 +11,7 @@ import httpx
 
 from app.calculadora.client import CalculadoraIndisponivel
 from app.models import Classificacao, Emitente, Item, Nota
+from app.impostos.por_ncm import ncm_compativel
 from app.visao.base import OpcaoClassificacao
 from app.visao.ncm_busca import IndiceNcm
 
@@ -223,7 +224,8 @@ class ProvedorOllama:
     async def _ccts_validos(self, ncm: str) -> list[str]:
         if ncm not in self._cache_validos:
             try:
-                self._cache_validos[ncm] = [c for c in LISTA_FECHADA if await self._validador.par_valido(ncm, c, DATA_TABELAS)]
+                self._cache_validos[ncm] = [c for c in LISTA_FECHADA if ncm_compativel(c, ncm)
+                                            and await self._validador.par_valido(ncm, c, DATA_TABELAS)]
             except CalculadoraIndisponivel:
                 return []
         return self._cache_validos[ncm]
