@@ -1,5 +1,6 @@
 "use client";
 
+import { seloOrigem } from "@/lib/nota";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "@/components/Icons";
@@ -289,7 +290,7 @@ export default function MinhasNotas() {
                       <small>
                         {n.qtd_itens} {n.qtd_itens === 1 ? "item" : "itens"}
                         {d ? ` · ${d.ano}` : ""}
-                        {n.ficticia ? " · loja fictícia" : ""}
+                        {seloOrigem(n) ? ` · ${seloOrigem(n)}` : ""}
                       </small>
                     </div>
                     <div className="v">{abrindo === n.id ? <span className="spin" /> : brl(toNum(n.total))}</div>

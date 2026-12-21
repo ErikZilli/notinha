@@ -7,15 +7,26 @@ import { useCountTo } from "@/components/useCountTo";
 import { api, ApiError, type NotaResultado, type Regime } from "@/lib/api";
 import { CATEGORIAS, brl, fmtNcm, fmtQtd, nomeProduto, pct, r2, toNum } from "@/lib/format";
 import { AVISO_REGRA, CorrigirItem } from "@/components/CorrigirItem";
-import { itensDaNota, juntarNomes, linhaNota, porCategoria, totalDaNota, type ItemVista, SELO_FONTE } from "@/lib/nota";
+import { itensDaNota, juntarNomes, linhaNota, porCategoria, totalDaNota, type ItemVista, SELO_FONTE, seloOrigem } from "@/lib/nota";
 import { gravarNotaAtual, useNotaAtual, useSessao } from "@/lib/sessao";
 
+// cor pelo tratamento; o texto vem do motivo do backend (nunca deduzir cesta básica pela alíquota zero)
 const CHIP: Record<string, [string, string]> = {
-  zero: ["zero", "cesta básica, zero"],
+  zero: ["zero", "alíquota zero"],
   reduzida: ["est", "alíquota reduzida"],
   padrao: ["pad", "padrão"],
   seletivo: ["is", "padrão + Seletivo"],
 };
+
+/** Valor em destaque que não quebra linha: a fonte diminui conforme o tamanho do texto. */
+function Valor({ texto, final, ...p }: { texto: string; final?: string } & React.HTMLAttributes<HTMLElement>) {
+  // `final`: o texto quando a contagem animada terminar, para a fonte não pular no meio
+  return (
+    <b {...p} className={`valor-fluido${p.className ? ` ${p.className}` : ""}`} style={{ ["--len" as string]: (final ?? texto).length }}>
+      {texto}
+    </b>
+  );
+}
 
 const REGIMES: { id: Regime; nome: string }[] = [
   { id: "lucro_real", nome: "Lucro real 9,25%" },
@@ -86,14 +97,14 @@ function ResultadoNota({ resultado, token, demo }: { resultado: NotaResultado; t
           </div>
           <div>
             <h2>
-              {loja} {resultado.ficticia && <span className="chip fic">loja fictícia</span>}
+              {loja} {seloOrigem(resultado) && <span className="chip fic">{seloOrigem(resultado)}</span>}
             </h2>
             <p>{linhaNota(resultado)}</p>
           </div>
         </div>
         <div className="r-total">
           <span>Total pago</span>
-          <b>{brl(totalAnimado)}</b>
+          <Valor texto={brl(totalAnimado)} final={brl(total)} />
         </div>
       </div>
 
@@ -188,6 +199,7 @@ function ResultadoNota({ resultado, token, demo }: { resultado: NotaResultado; t
 
 function LinhaItem({ i, onCorrigir }: { i: ItemVista; onCorrigir?: () => void }) {
   const chip = i.tratamento ? CHIP[i.tratamento] : null;
+  const rotulo = i.motivo2027?.rotulo ?? chip?.[1];
   return (
     <tr>
       <td>
@@ -220,7 +232,13 @@ function LinhaItem({ i, onCorrigir }: { i: ItemVista; onCorrigir?: () => void })
           </div>
         )}
       </td>
-      <td className="hide-sm">{chip ? <span className={`chip ${chip[0]}`}>{chip[1]}</span> : <span className="tax-na">sem cálculo</span>}</td>
+      <td className="hide-sm">{chip ? (
+          <span className={`chip ${chip[0]}`} title={i.motivo2027?.detalhe}>
+            {rotulo}
+          </span>
+        ) : (
+          <span className="tax-na">sem cálculo</span>
+        )}</td>
       <td className="n hide-sm tax-cell">
         {i.hoje !== null && i.ano2027 !== null ? (
           <>
@@ -268,15 +286,26 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
   const a27 = toNum(imp.total_2027);
   const dif = toNum(imp.diferenca);
   const max = Math.max(hoje, a27) || 1;
-  const rel = hoje > 0 ? (a27 / hoje - 1) * 100 : 0;
+  // sem imposto hoje não há base para percentual
+  const rel = hoje > 0 ? (a27 / hoje - 1) * 100 : null;
+  const semImposto = !semConta && r2(hoje) === 0 && r2(a27) === 0;
   const aliq = toNum(imp.premissas.aliquota_pis_cofins);
   const cbs = toNum(imp.premissas.cbs_2027);
   const ibsUf = toNum(imp.premissas.ibs_uf_2027);
   const ibsMun = toNum(imp.premissas.ibs_mun_2027);
-  const zero = itens.filter((i) => i.tratamento === "zero");
   const seletivo = itens.filter((i) => i.tratamento === "seletivo");
-  const nomesZero = juntarNomes(zero);
   const nomesSel = juntarNomes(seletivo);
+  const semHoje = juntarNomes(itens.filter((i) => i.hoje === 0));
+  // concorda com os nomes mostrados ("Forno já sai", "Arroz e feijão já saem"), não com a quantidade de linhas
+  const qtdSemHoje = semHoje.includes(" e ") ? 2 : 1;
+  // um item por motivo de benefício em 2027 (zero, reduzida, imune...), com o texto que o backend mandou
+  const porMotivo = new Map<string, { detalhe: string; itens: ItemVista[] }>();
+  for (const i of itens) {
+    const m = i.motivo2027;
+    if (!m || m.codigo === "padrao" || m.codigo === "seletivo") continue;
+    porMotivo.set(m.codigo, { detalhe: m.detalhe, itens: [...(porMotivo.get(m.codigo)?.itens ?? []), i] });
+  }
+  const motivoGeral = imp.motivo_sem_imposto ?? (porMotivo.size === 1 ? [...porMotivo.values()][0].detalhe : null);
 
   async function trocarRegime(r: Regime) {
     if (r === regime || !token) return;
@@ -306,12 +335,12 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
       <div className="tx-cols">
         <div className="tx">
           <span>Hoje (PIS/Cofins)</span>
-          <b data-testid="imposto-hoje" className={semConta ? "tx-sem" : undefined}>{semConta ? "sem cálculo" : brl(hoje)}</b>
+          {semConta ? <b data-testid="imposto-hoje" className="tx-sem">sem cálculo</b> : <Valor data-testid="imposto-hoje" texto={brl(hoje)} />}
           <small>{pct(aliq, 2)} nos itens tributados</small>
         </div>
         <div className="tx y27">
           <span>2027 (CBS + IBS)</span>
-          <b data-testid="imposto-2027" className={semConta ? "tx-sem" : undefined}>{semConta ? "sem cálculo" : brl(a27)}</b>
+          {semConta ? <b data-testid="imposto-2027" className="tx-sem">sem cálculo</b> : <Valor data-testid="imposto-2027" texto={brl(a27)} />}
           <small>{seletivo.length ? `+ Imposto Seletivo no ${nomesSel.toLowerCase()}` : "CBS + IBS de teste"}</small>
         </div>
       </div>
@@ -334,6 +363,11 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
         <span>
           {semConta ? (
             <>Nenhum item desta nota entrou na conta, então não há comparação.</>
+          ) : semImposto ? (
+            <>
+              <b>Sem imposto federal nos dois casos.</b>
+              {motivoGeral && ` ${motivoGeral}`}
+            </>
           ) : dif === 0 ? (
             <>Em 2027 esta compra pagaria <b>o mesmo</b> de imposto federal.</>
           ) : (
@@ -341,9 +375,8 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
               Em 2027 esta compra pagaria{" "}
               <b>
                 {brl(Math.abs(dif))} a {dif > 0 ? "mais" : "menos"}
-              </b>{" "}
-              ({dif > 0 ? "+" : "-"}
-              {pct(Math.abs(rel))})
+              </b>
+              {rel !== null && ` (${dif > 0 ? "+" : "-"}${pct(Math.abs(rel))})`}
               {seletivo.length ? ", sem contar o Imposto Seletivo." : "."}
             </>
           )}
@@ -371,7 +404,7 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
         )}
         <li>
           <span>
-            <b>Hoje:</b> PIS/Cofins de {pct(aliq, 2)} sobre o valor do item.{nomesZero && ` ${nomesZero} já ${zero.length > 1 ? "têm" : "tem"} alíquota zero.`}
+            <b>Hoje:</b> PIS/Cofins de {pct(aliq, 2)} sobre o valor do item.{semHoje && ` ${semHoje} já ${qtdSemHoje > 1 ? "saem" : "sai"} sem PIS/Cofins.`}
           </span>
         </li>
         <li>
@@ -379,13 +412,13 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
             <b>2027:</b> CBS de {pct(cbs, 2)} + IBS de teste de {pct(ibsUf + ibsMun, 2)} ({pct(ibsUf, 2)} estadual e {pct(ibsMun, 2)} municipal).
           </span>
         </li>
-        {nomesZero && (
-          <li>
+        {[...porMotivo].map(([codigo, m]) => (
+          <li key={codigo}>
             <span>
-              <b>{nomesZero}:</b> cesta básica nacional, alíquota zero.
+              <b>{juntarNomes(m.itens)}:</b> {m.detalhe}
             </span>
           </li>
-        )}
+        ))}
         {nomesSel && (
           <li>
             <span>

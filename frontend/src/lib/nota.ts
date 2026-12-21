@@ -1,4 +1,4 @@
-import type { Categoria, FonteClassificacao, ImpostoItem, NotaResultado, Tratamento2027 } from "@/lib/api/types";
+import type { Categoria, FonteClassificacao, ImpostoItem, MotivoTratamento, NotaResultado, OrigemNota, Tratamento2027 } from "@/lib/api/types";
 import { CATEGORIAS, fmtData, nomeProduto, partesData, toNum } from "@/lib/format";
 
 /** Item pronto para as telas: junta Item e ImpostoItem pelo campo `numero`. */
@@ -20,6 +20,8 @@ export interface ItemVista {
   /** 0 a 100, só quando a IA estimou */
   confianca: number | null;
   tratamento: Tratamento2027 | null;
+  /** por que paga (ou não) em 2027, vindo do backend: o selo usa isto, nunca a alíquota */
+  motivo2027: MotivoTratamento | null;
   hoje: number | null;
   ano2027: number | null;
   avisos: string[];
@@ -48,6 +50,7 @@ export function itensDaNota(r: NotaResultado): ItemVista[] {
       motivo: it.classificacao?.motivo ?? null,
       confianca: fonte === "ia" && it.classificacao ? Math.round(it.classificacao.confianca * 100) : null,
       tratamento: t?.tratamento_2027 ?? null,
+      motivo2027: t?.motivo_2027 ?? null,
       hoje: t?.hoje != null ? toNum(t.hoje) : null,
       ano2027: t?.ano_2027 != null ? toNum(t.ano_2027) : null,
       avisos: t?.avisos ?? [],
@@ -84,10 +87,18 @@ export function linhaNota(r: NotaResultado) {
 
 /** Primeira palavra dos nomes, sem repetir: "Arroz e feijão". */
 export function juntarNomes(itens: ItemVista[]) {
-  const palavras = [...new Set(itens.map((i) => i.nome.split(/[\s,]+/)[0].toLowerCase()))];
+  // "[TB2001210] FORNO LINHA..." vira "forno": o código do produto entre colchetes não é nome
+  const palavras = [...new Set(itens.map((i) => i.nome.replace(/^\s*\[[^\]]*\]\s*/, "").split(/[\s,]+/)[0].toLowerCase()))];
   if (palavras.length === 0) return "";
   const lista = palavras.length > 1 ? `${palavras.slice(0, -1).join(", ")} e ${palavras[palavras.length - 1]}` : palavras[0];
   return lista[0].toUpperCase() + lista.slice(1);
+}
+
+/** Selo de origem: exemplo público vence; "loja fictícia" só para o que nós inventamos. */
+export function seloOrigem(n: { origem?: OrigemNota; ficticia: boolean }): string | null {
+  if (n.origem === "exemplo_publico") return "exemplo público";
+  if (n.origem === "ficticia" || (n.origem === undefined && n.ficticia)) return "loja fictícia";
+  return null;
 }
 
 export const nomeCategoria = (c: Categoria) => CATEGORIAS[c].nome;

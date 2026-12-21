@@ -2,6 +2,7 @@
  * Dados de exemplo FICTÍCIOS (loja, cupom e valores), os mesmos do design/mockup.html.
  * Usados pelo mock enquanto o backend não expõe todos os endpoints.
  */
+import { motivoMock } from "./mock-motivos";
 import { montarChave } from "@/lib/chave";
 import { r2 } from "@/lib/format";
 import type { Categoria, Gastos, ImpostoItem, NotaResultado, NotaResumo, Regime, Tratamento2027 } from "./types";
@@ -82,6 +83,7 @@ export function notaExemplo(id: string = EXEMPLO_ID, regime: Regime = "lucro_rea
       ano_2027: (zero ? 0 : r2(tot * ((CBS_2027 + IBS_UF + IBS_MUN) / 100))).toFixed(2),
       estado_calculadora: "ok",
       tratamento_2027: i.trat,
+      motivo_2027: motivoMock(i.trat, i.cct),
       avisos: i.trat === "seletivo" ? ["Imposto Seletivo com alíquota ainda não definida em lei"] : [],
     };
   });

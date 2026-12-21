@@ -2,6 +2,7 @@
  * Correção de item no modo mock: mesmo efeito do PATCH /notas/{id}/itens/{n} do backend.
  * Vale para a nota e vira regra da conta: a próxima nota com a mesma descrição já chega corrigida.
  */
+import { motivoMock } from "./mock-motivos";
 import { r2 } from "@/lib/format";
 import { ALIQUOTA } from "./fixtures";
 import type { CorrecaoItem, ImpostoItem, NotaResultado, Tratamento2027 } from "./types";
@@ -62,6 +63,7 @@ export function aplicarCorrecoes(r: NotaResultado, correcoes: Record<number, Cor
         ncm: c.ncm,
         fonte_classificacao: "usuario",
         tratamento_2027: trat,
+        motivo_2027: motivoMock(trat, trat === "zero" ? "200003" : null),
         hoje: (zero ? 0 : r2(v * taxaHoje)).toFixed(2),
         cbs: (zero ? 0 : r2(v * 0.104)).toFixed(2),
         ibs: (zero ? 0 : r2(v * 0.001)).toFixed(2),

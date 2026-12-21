@@ -5,6 +5,7 @@
 import { r2 } from "@/lib/format";
 import dados from "./exemplos-publicos.json";
 import { ALIQUOTA } from "./fixtures";
+import { motivoMock } from "./mock-motivos";
 import type { Categoria, ExemploPublico, ImpostoItem, Item, NotaResultado, Regime, Tratamento2027 } from "./types";
 
 interface ItemBruto {
@@ -68,12 +69,12 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
   }));
   const impostos: ImpostoItem[] = e.itens.map((i, k) => {
     const v = Number(i.valor_total);
+    // como o backend: exportação entra na conta com zero hoje e em 2027, com o motivo
     const exportacao = i.cfop?.startsWith("7") ?? false;
-    if (exportacao) {
-      return { numero: k + 1, descricao: i.descricao, valor: i.valor_total, ncm: i.ncm, tratamento_2027: null, hoje: null, ano_2027: null, avisos: ["Exportação: imune a CBS e IBS."] };
-    }
-    const trat: Tratamento2027 = CESTA.includes(i.ncm?.slice(0, 4) ?? "") ? "zero" : "padrao";
+    const cesta = CESTA.includes(i.ncm?.slice(0, 4) ?? "");
+    const trat: Tratamento2027 = exportacao || cesta ? "zero" : "padrao";
     const zero = trat === "zero";
+    const motivo = motivoMock(trat, cesta ? "200003" : null, exportacao);
     return {
       numero: k + 1,
       descricao: i.descricao,
@@ -81,7 +82,8 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
       fonte_classificacao: "tabela",
       ncm: i.ncm,
       tratamento_2027: trat,
-      hoje: (zero ? 0 : r2(v * taxa)).toFixed(2),
+      motivo_2027: motivo,
+      hoje: (exportacao ? 0 : cesta ? 0 : r2(v * taxa)).toFixed(2),
       cbs: (zero ? 0 : r2(v * 0.104)).toFixed(2),
       ibs: (zero ? 0 : r2(v * 0.001)).toFixed(2),
       ano_2027: (zero ? 0 : r2(v * 0.105)).toFixed(2),
@@ -92,11 +94,14 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
   const hoje = r2(calc.reduce((s, i) => s + Number(i.hoje), 0));
   const a27 = r2(calc.reduce((s, i) => s + Number(i.ano_2027), 0));
   const semCalculo = impostos.length - calc.length;
+  const exportacao = e.itens.every((i) => i.cfop?.startsWith("7"));
+  const semImposto = calc.length > 0 && hoje === 0 && a27 === 0;
   return {
     id: null,
     criado_em: new Date().toISOString(),
     status: "processada",
-    ficticia: e.homologacao,
+    ficticia: false,
+    origem: "exemplo_publico",
     exemplo_publico: e.id,
     nota: {
       origem: "xml",
@@ -128,7 +133,12 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
       diferenca: r2(a27 - hoje).toFixed(2),
       itens_calculados: calc.length,
       itens_sem_calculo: semCalculo,
-      avisos: semCalculo ? ["Venda para o exterior: exportação é imune, por isso fica fora da conta."] : [],
+      motivo_sem_imposto: !semImposto
+        ? null
+        : exportacao
+          ? "Exportação: imune a PIS/Cofins hoje e a CBS/IBS em 2027."
+          : "Sem imposto federal sobre consumo hoje e em 2027: itens com alíquota zero, isenção ou imunidade.",
+      avisos: [],
     },
   };
 }

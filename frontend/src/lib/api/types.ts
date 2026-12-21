@@ -127,7 +127,21 @@ export interface ImpostoItem {
   estado_calculadora?: string | null;
   /** null se o item não foi calculado (motivo em avisos) */
   tratamento_2027?: Tratamento2027 | null;
+  /** por que o item paga (ou não) em 2027; o selo usa o rótulo, nunca a alíquota */
+  motivo_2027?: MotivoTratamento | null;
   avisos: string[];
+}
+
+/** de onde veio a nota processada (o campo "origem" de Nota é outro: foto, xml, qr...) */
+export type OrigemNota = "usuario" | "ficticia" | "exemplo_publico";
+
+export interface MotivoTratamento {
+  /** exportacao_imune, cesta_basica, hortifruti, isento, imune, reducao_60, aliquota_zero, padrao... */
+  codigo: string;
+  /** curto, para o selo */
+  rotulo: string;
+  /** frase para a dica */
+  detalhe: string;
 }
 
 export interface ComparacaoImpostos {
@@ -139,6 +153,8 @@ export interface ComparacaoImpostos {
   diferenca: Decimal;
   itens_calculados: number;
   itens_sem_calculo: number;
+  /** quando hoje e 2027 são ambos zero */
+  motivo_sem_imposto?: string | null;
   avisos: string[];
 }
 
@@ -167,6 +183,8 @@ export interface NotaResultado {
   /** "parcial": só a chave foi lida (POST /notas/chave fora do RS), id null e itens [] */
   status: "processada" | "parcial";
   ficticia: boolean;
+  /** de onde veio a nota; "exemplo_publico" mostra o selo de exemplo público */
+  origem?: OrigemNota;
   nota: Nota;
   impostos: ComparacaoImpostos | null;
   chave_info?: ChaveInfo | null;
@@ -181,6 +199,7 @@ export interface NotaResumo {
   qtd_itens: number;
   total: Decimal;
   ficticia: boolean;
+  origem?: OrigemNota;
 }
 
 /** Filtro de GET /notas: datas YYYY-MM-DD, inclusivas, por data de emissão. */
