@@ -7,6 +7,9 @@ const out = path.resolve("e2e/prints");
 const mock = pathToFileURL(path.resolve("../design/mockup.html")).href;
 const larguras = [1440, 390];
 const browser = await chromium.launch();
+// caret "initial": o padrão do Playwright põe caret-color inline nos inputs e, se o print sai antes
+// da hidratação, o React acusa diferença entre servidor e cliente
+const foto = (page, nome) => page.screenshot({ path: `${out}/${nome}.png`, fullPage: true, caret: "initial" });
 
 for (const w of larguras) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1 });
@@ -16,23 +19,24 @@ for (const w of larguras) {
     await page.goto(`${mock}#${tela}`);
     await page.reload();
     await page.waitForTimeout(tela === "ler" ? 6500 : 2000);
-    await page.screenshot({ path: `${out}/mockup-${tela}-${w}.png`, fullPage: true });
+    await foto(page, `mockup-${tela}-${w}`);
   }
   // app
-  await page.goto("http://localhost:3000/entrar");
-  await page.screenshot({ path: `${out}/app-entrar-${w}.png`, fullPage: true });
+  await page.goto("http://localhost:3000/entrar", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Testar sem cadastro/ }).waitFor();
+  await foto(page, `app-entrar-${w}`);
   await page.getByRole("button", { name: /Testar sem cadastro/ }).click();
   await page.getByRole("heading", { name: /Pronto\./ }).waitFor({ timeout: 20000 });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `${out}/app-ler-${w}.png`, fullPage: true });
+  await foto(page, `app-ler-${w}`);
   await page.getByRole("button", { name: "Ver resultado" }).click();
   await page.waitForURL(/resultado/);
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${out}/app-resultado-${w}.png`, fullPage: true });
+  await foto(page, `app-resultado-${w}`);
   await page.goto("http://localhost:3000/gastos");
   await page.getByRole("heading", { name: "Preço do mesmo produto" }).waitFor();
   await page.waitForTimeout(1800);
-  await page.screenshot({ path: `${out}/app-gastos-${w}.png`, fullPage: true });
+  await foto(page, `app-gastos-${w}`);
   await ctx.close();
 }
 await browser.close();

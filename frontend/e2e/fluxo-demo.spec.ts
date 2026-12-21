@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./console";
 
 test("demo: entra sem cadastro, lê a nota de exemplo, vê resultado e gastos", async ({ page, isMobile }) => {
   await page.goto("/");
