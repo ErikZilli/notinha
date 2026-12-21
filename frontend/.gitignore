@@ -44,3 +44,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /e2e/prints/
+
+# build do servidor de testes (porta 3001)
+/.next-testes/

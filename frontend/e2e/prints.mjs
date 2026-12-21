@@ -2,6 +2,9 @@
 // node e2e/prints.mjs app  pula o mockup
 import { chromium } from "@playwright/test";
 import path from "node:path";
+
+// a 3000 é a instância de teste do Erik: os testes usam outra porta
+const PORTA = process.env.PORT ?? 3001;
 import { pathToFileURL } from "node:url";
 
 const out = path.resolve("e2e/prints");
@@ -23,7 +26,7 @@ for (const w of larguras) {
     await foto(page, `mockup-${tela}-${w}`);
   }
   // app
-  await page.goto("http://localhost:3000/entrar", { waitUntil: "networkidle" });
+  await page.goto(`http://localhost:${PORTA}/entrar`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Testar sem cadastro/ }).waitFor();
   await foto(page, `app-entrar-${w}`);
   await page.getByRole("button", { name: /Testar sem cadastro/ }).click();
@@ -48,21 +51,21 @@ for (const w of larguras) {
   await page.waitForURL(/resultado/);
   await page.waitForTimeout(1500);
   await foto(page, `app-resultado-${w}`);
-  await page.goto("http://localhost:3000/gastos");
+  await page.goto(`http://localhost:${PORTA}/gastos`);
   await page.getByRole("heading", { name: "Preço do mesmo produto" }).waitFor();
   await page.waitForTimeout(1800);
   await foto(page, `app-gastos-${w}`);
-  await page.goto("http://localhost:3000/conta");
+  await page.goto(`http://localhost:${PORTA}/conta`);
   await page.getByRole("note").filter({ hasText: "conta de demonstração" }).waitFor();
   await page.waitForTimeout(400);
   await foto(page, `app-conta-demo-${w}`);
-  await page.goto("http://localhost:3000/notas");
+  await page.goto(`http://localhost:${PORTA}/notas`);
   await page.getByRole("button", { name: /^Abrir a nota de / }).first().waitFor();
   await foto(page, `app-notas-${w}`);
-  await page.goto("http://localhost:3000/nao-existe");
+  await page.goto(`http://localhost:${PORTA}/nao-existe`);
   await page.getByRole("heading", { name: "Essa página não existe" }).waitFor();
   await foto(page, `app-404-${w}`);
-  await page.goto("http://localhost:3000/ler");
+  await page.goto(`http://localhost:${PORTA}/ler`);
   await page.getByRole("button", { name: /Ler o exemplo: Exportação/ }).click();
   await page.waitForURL(/resultado/);
   await page.waitForTimeout(1500);
@@ -72,13 +75,13 @@ for (const w of larguras) {
   // conta de verdade (cadastro novo), com o medidor de força aparecendo
   const ctx2 = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1 });
   const p2 = await ctx2.newPage();
-  await p2.goto("http://localhost:3000/entrar", { waitUntil: "networkidle" });
+  await p2.goto(`http://localhost:${PORTA}/entrar`, { waitUntil: "networkidle" });
   await p2.getByLabel("Nome").fill("Marina Souza");
   await p2.getByLabel("E-mail").fill(`marina-${Date.now()}@exemplo.com`);
   await p2.getByLabel("Senha").fill("minha-senha-123");
   await p2.locator("main.auth").getByRole("button", { name: "Criar conta", exact: true }).last().click();
   await p2.waitForURL(/\/ler/);
-  await p2.goto("http://localhost:3000/conta");
+  await p2.goto(`http://localhost:${PORTA}/conta`);
   const c = p2.getByRole("region", { name: "Minha conta" });
   await c.getByLabel("Senha atual", { exact: true }).fill("minha-senha-123");
   await c.getByLabel("Nova senha", { exact: true }).fill("Girassol#Azul");

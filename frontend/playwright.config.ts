@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = Number(process.env.PORT ?? 3000);
+const PORT = Number(process.env.PORT ?? 3001);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -17,6 +17,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/entrar`,
     reuseExistingServer: true,
     timeout: 120_000,
-    env: { NEXT_PUBLIC_API_MODE: "mock" },
+    env: { NEXT_PUBLIC_API_MODE: "mock", NEXT_DIST_DIR: ".next-testes" },
   },
 });
