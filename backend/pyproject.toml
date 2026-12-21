@@ -1,0 +1,11 @@
+[project]
+name = "nota-fiscal-ia-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "calculadora: precisa da calculadora oficial rodando em localhost:8080",
+]
+addopts = "-m 'not calculadora'"
