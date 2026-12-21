@@ -59,3 +59,9 @@ export function limparSessao() {
 
 export const useNotaAtual = lojaNota.useLoja;
 export const gravarNotaAtual = (n: NotaResultado) => lojaNota.gravar(n);
+
+/** Recado para a tela de entrada (sessão expirada, conta excluída). Some quando é lido. */
+const lojaAviso = criarLoja<string>("notinha.aviso", () => sessionStorage);
+export const useAvisoEntrada = lojaAviso.useLoja;
+export const gravarAvisoEntrada = (t: string) => lojaAviso.gravar(t);
+export const limparAvisoEntrada = () => lojaAviso.gravar(null);

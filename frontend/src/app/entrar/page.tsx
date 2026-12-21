@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CatIcon, Icon, Logo } from "@/components/Icons";
 import { api, ApiError, type Sessao } from "@/lib/api";
-import { gravarSessao, useSessao } from "@/lib/sessao";
+import { gravarSessao, limparAvisoEntrada, useAvisoEntrada, useSessao } from "@/lib/sessao";
 import { AVISO_CADASTRO } from "@/lib/textos";
 
 type Aba = "entrar" | "cadastro";
@@ -12,9 +12,12 @@ type Aba = "entrar" | "cadastro";
 export default function Entrar() {
   const router = useRouter();
   const sessao = useSessao();
+  const aviso = useAvisoEntrada();
   const [aba, setAba] = useState<Aba>("cadastro");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState<"form" | "demo" | null>(null);
+  // a tela fica montada escondida depois do login (React Activity): limpar para não guardar a senha
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (sessao) router.replace("/ler");
@@ -22,12 +25,15 @@ export default function Entrar() {
 
   async function concluir(acao: () => Promise<Sessao>, tipo: "form" | "demo") {
     setErro(null);
+    limparAvisoEntrada();
     setEnviando(tipo);
     try {
       gravarSessao(await acao());
+      formRef.current?.reset();
       router.replace("/ler");
     } catch (e) {
       setErro(e instanceof ApiError ? e.message : "Algo deu errado. Tente de novo.");
+    } finally {
       setEnviando(null);
     }
   }
@@ -89,6 +95,12 @@ export default function Entrar() {
 
       <section className="auth-r">
         <div className="auth-card">
+          {aviso && (
+            <div className="okmsg" role="status">
+              <Icon id="i-check" size={17} />
+              {aviso}
+            </div>
+          )}
           <h2>Comece por aqui</h2>
           <p>Teste em 1 clique ou crie uma conta. Cada pessoa vê só as próprias notas.</p>
 
@@ -111,7 +123,7 @@ export default function Entrar() {
             </button>
           </div>
 
-          <form onSubmit={enviar}>
+          <form ref={formRef} onSubmit={enviar}>
             {erro && (
               <div className="alert form-err" role="alert">
                 <Icon id="i-alert" size={17} />
@@ -134,7 +146,7 @@ export default function Entrar() {
                 id="senha"
                 name="senha"
                 type="password"
-                minLength={8}
+                minLength={aba === "cadastro" ? 8 : undefined}
                 autoComplete={aba === "cadastro" ? "new-password" : "current-password"}
                 required
               />

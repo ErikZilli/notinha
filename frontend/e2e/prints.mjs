@@ -1,4 +1,5 @@
 // Prints do mockup e do app lado a lado: node e2e/prints.mjs (com o dev server rodando na 3000)
+// node e2e/prints.mjs app  pula o mockup
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,13 +10,13 @@ const larguras = [1440, 390];
 const browser = await chromium.launch();
 // caret "initial": o padrão do Playwright põe caret-color inline nos inputs e, se o print sai antes
 // da hidratação, o React acusa diferença entre servidor e cliente
-const foto = (page, nome) => page.screenshot({ path: `${out}/${nome}.png`, fullPage: true, caret: "initial" });
+const foto = async (page, nome) => (await page.evaluate(() => window.scrollTo(0, 0)), page.screenshot({ path: `${out}/${nome}.png`, fullPage: true, caret: "initial" }));
 
 for (const w of larguras) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   // mockup
-  for (const tela of ["ler", "resultado", "gastos"]) {
+  for (const tela of process.argv.includes("app") ? [] : ["ler", "resultado", "gastos"]) {
     await page.goto(`${mock}#${tela}`);
     await page.reload();
     await page.waitForTimeout(tela === "ler" ? 6500 : 2000);
@@ -48,7 +49,29 @@ for (const w of larguras) {
   await page.getByRole("heading", { name: "Preço do mesmo produto" }).waitFor();
   await page.waitForTimeout(1800);
   await foto(page, `app-gastos-${w}`);
+  await page.goto("http://localhost:3000/conta");
+  await page.getByRole("note").filter({ hasText: "conta de demonstração" }).waitFor();
+  await page.waitForTimeout(400);
+  await foto(page, `app-conta-demo-${w}`);
   await ctx.close();
+
+  // conta de verdade (cadastro novo), com o medidor de força aparecendo
+  const ctx2 = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1 });
+  const p2 = await ctx2.newPage();
+  await p2.goto("http://localhost:3000/entrar", { waitUntil: "networkidle" });
+  await p2.getByLabel("Nome").fill("Marina Souza");
+  await p2.getByLabel("E-mail").fill(`marina-${Date.now()}@exemplo.com`);
+  await p2.getByLabel("Senha").fill("minha-senha-123");
+  await p2.locator("main.auth").getByRole("button", { name: "Criar conta", exact: true }).last().click();
+  await p2.waitForURL(/\/ler/);
+  await p2.goto("http://localhost:3000/conta");
+  const c = p2.getByRole("region", { name: "Minha conta" });
+  await c.getByLabel("Senha atual", { exact: true }).fill("minha-senha-123");
+  await c.getByLabel("Nova senha", { exact: true }).fill("Girassol#Azul");
+  await c.getByLabel("Confirmar nova senha").fill("Girassol#Az");
+  await p2.waitForTimeout(400);
+  await foto(p2, `app-conta-${w}`);
+  await ctx2.close();
 }
 await browser.close();
 console.log("prints em", out);

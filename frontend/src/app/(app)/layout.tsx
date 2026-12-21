@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, Logo } from "@/components/Icons";
-import { api } from "@/lib/api";
-import { limparSessao, useSessao } from "@/lib/sessao";
+import { SESSAO_EXPIRADA, api } from "@/lib/api";
+import { gravarAvisoEntrada, limparSessao, useSessao } from "@/lib/sessao";
 
 const TELAS = [
   { href: "/ler", icone: "i-scan", nome: "Ler nota", curto: "Ler nota" },
   { href: "/resultado", icone: "i-receipt", nome: "Resultado da nota", curto: "Resultado" },
   { href: "/gastos", icone: "i-chart", nome: "Meus gastos", curto: "Gastos" },
+  { href: "/notas", icone: "i-list", nome: "Minhas notas", curto: "Notas" },
 ];
 
 function iniciais(nome: string) {
@@ -27,6 +28,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (sessao === null) router.replace("/entrar");
   }, [sessao, router]);
+
+  // token vencido ou revogado (ex.: senha trocada em outro aparelho): sai e avisa no login
+  useEffect(() => {
+    const expirou = () => {
+      gravarAvisoEntrada("Sua sessão expirou. Entre de novo.");
+      limparSessao();
+      router.replace("/entrar");
+    };
+    window.addEventListener(SESSAO_EXPIRADA, expirou);
+    return () => window.removeEventListener(SESSAO_EXPIRADA, expirou);
+  }, [router]);
+
+  // fecha o menu da conta ao trocar de tela
+  const [pathMenu, setPathMenu] = useState(path);
+  if (pathMenu !== path) {
+    setPathMenu(path);
+    setMenu(false);
+  }
 
   // sempre renderiza {children} (validação de navegação instantânea do Next); só a parte da conta espera a sessão
   async function sair() {
@@ -53,12 +72,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
             {sessao && (
-              <div className="side-user">
-                <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
-                <div>
-                  <b>{sessao.usuario.nome}</b>
-                  <span>{sessao.usuario.demo ? "só leitura" : sessao.usuario.email}</span>
-                </div>
+              <div className="side-user" data-atual={atual("/conta") ? "" : undefined}>
+                <Link href="/conta" className="side-user-link" aria-label={`Minha conta: ${sessao.usuario.nome}`}>
+                  <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
+                  <div>
+                    <b>{sessao.usuario.nome}</b>
+                    <span>{sessao.usuario.demo ? "só leitura" : sessao.usuario.email}</span>
+                  </div>
+                </Link>
                 <button type="button" className="icon-btn" onClick={sair} aria-label="Sair">
                   <Icon id="i-logout" size={17} />
                 </button>
@@ -84,6 +105,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <div className="acc-menu">
                     <b>{sessao.usuario.nome}</b>
                     <span>{sessao.usuario.demo ? "só leitura" : sessao.usuario.email}</span>
+                    <Link href="/conta" className="btn btn-ghost">
+                      <Icon id="i-user" size={16} />
+                      Minha conta
+                    </Link>
                     <button type="button" className="btn btn-ghost" onClick={sair}>
                       <Icon id="i-logout" size={16} />
                       Sair
