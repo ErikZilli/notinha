@@ -78,7 +78,7 @@ class Banco:
         return self._um("SELECT id, nome, email, senha_hash, demo FROM usuarios WHERE email = ?", (email,))
 
     def usuario_por_id(self, id_: int) -> dict[str, Any] | None:
-        return self._um("SELECT id, nome, email, senha_hash, demo FROM usuarios WHERE id = ?", (id_,))
+        return self._um("SELECT id, nome, email, senha_hash, demo, criado_em FROM usuarios WHERE id = ?", (id_,))
 
     def criar_sessao(self, usuario_id: int, token: str) -> None:
         with closing(self._conectar()) as con, con:
@@ -96,6 +96,27 @@ class Banco:
         if linha is None or datetime.fromisoformat(linha["expira_em"]) < _agora():
             return None
         return linha
+
+    def atualizar_usuario(self, id_: int, nome: str, email: str) -> None:
+        with closing(self._conectar()) as con, con:
+            con.execute("UPDATE usuarios SET nome = ?, email = ? WHERE id = ?", (nome, email, id_))
+
+    def trocar_senha(self, id_: int, senha_hash: str, token_novo: str) -> None:
+        """Troca o hash, derruba todas as sessões e abre uma nova, tudo na mesma transação."""
+        with closing(self._conectar()) as con, con:
+            con.execute("UPDATE usuarios SET senha_hash = ? WHERE id = ?", (senha_hash, id_))
+            con.execute("DELETE FROM sessoes WHERE usuario_id = ?", (id_,))
+            con.execute(
+                "INSERT INTO sessoes (token_hash, usuario_id, expira_em) VALUES (?, ?, ?)",
+                (hash_token(token_novo), id_, (_agora() + DURACAO_SESSAO).isoformat()),
+            )
+
+    def apagar_usuario(self, id_: int) -> None:
+        """Apaga a conta, as notas e as sessões dela."""
+        with closing(self._conectar()) as con, con:
+            con.execute("DELETE FROM notas WHERE usuario_id = ?", (id_,))
+            con.execute("DELETE FROM sessoes WHERE usuario_id = ?", (id_,))
+            con.execute("DELETE FROM usuarios WHERE id = ?", (id_,))
 
     def apagar_sessao(self, token: str) -> None:
         with closing(self._conectar()) as con, con:

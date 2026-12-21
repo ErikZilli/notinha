@@ -32,6 +32,26 @@ class PedidoCadastro(BaseModel):
     senha: str
 
 
+class Conta(Usuario):
+    criado_em: str
+    total_notas: int
+
+
+class PedidoConta(BaseModel):
+    nome: str | None = None
+    email: str | None = None
+    senha_atual: str | None = None
+
+
+class PedidoSenha(BaseModel):
+    senha_atual: str
+    senha_nova: str
+
+
+class PedidoExcluir(BaseModel):
+    senha: str
+
+
 class PedidoLogin(BaseModel):
     email: str
     senha: str
@@ -50,6 +70,10 @@ def validar_cadastro(p: PedidoCadastro) -> str | None:
     if len(p.senha) < SENHA_MINIMA:
         return f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres."
     return None
+
+
+def email_valido(email: str) -> bool:
+    return bool(_EMAIL.match(normalizar_email(email)))
 
 
 def hash_senha(senha: str) -> str:
