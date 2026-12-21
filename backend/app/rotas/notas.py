@@ -1,5 +1,7 @@
+import csv
+import io
 import re
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
@@ -18,11 +20,13 @@ from app.parsers.chave import ChaveInvalida, decodificar_chave
 from app.parsers.nfce_qr import QrInvalido, parse_qr_nfce
 from app.parsers.nfe_xml import NotaInvalida
 from app.parsers.xml_nota import parse_xml_nota
+from app.gastos import FUSO
 from app.servico import chave_regra, processar
 from app.svrs import ErroSefaz, buscar_nfce_svrs
 from app.visao.demo import ProvedorDemo
 
 router = APIRouter(prefix="/notas", tags=["notas"])
+router_csv = APIRouter(tags=["notas"])
 TAMANHO_MAXIMO_UPLOAD = 5 * 1024 * 1024
 
 
@@ -70,6 +74,24 @@ def criado(registro: NotaProcessada) -> JSONResponse:
     return JSONResponse(registro.model_dump(mode="json"), status_code=201, headers={"Location": f"/notas/{registro.id}"})
 
 
+def intervalo_datas(de: str | None, ate: str | None) -> tuple[datetime | None, datetime | None]:
+    """'AAAA-MM-DD' nos dois lados, inclusivos, no fuso de São Paulo."""
+    def dia(texto: str | None, nome: str) -> date | None:
+        if texto is None or texto == "":
+            return None
+        try:
+            return date.fromisoformat(texto)
+        except ValueError as exc:
+            raise ErroApi(422, "Data inválida", f"'{nome}' deve vir como AAAA-MM-DD.") from exc
+
+    d, a = dia(de, "de"), dia(ate, "ate")
+    if d and a and d > a:
+        raise ErroApi(422, "Período inválido", "A data inicial é depois da final.")
+    inicio = datetime.combine(d, time.min, FUSO) if d else None
+    fim = datetime.combine(a + timedelta(days=1), time.min, FUSO) if a else None
+    return inicio, fim
+
+
 @router.get("", response_model=list[NotaResumo])
 async def listar(
     request: Request,
@@ -77,9 +99,12 @@ async def listar(
     limite: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     busca: str | None = Query(None, max_length=100),
+    de: str | None = Query(None),
+    ate: str | None = Query(None),
     usuario: Usuario = Depends(usuario_atual),
 ) -> list[NotaResumo]:
-    notas, total = await run_in_threadpool(ctx(request).banco.listar_notas, usuario.id, limite, offset, busca)
+    inicio, fim = intervalo_datas(de, ate)
+    notas, total = await run_in_threadpool(ctx(request).banco.listar_notas, usuario.id, limite, offset, busca, inicio, fim)
     response.headers["X-Total-Count"] = str(total)
     return [resumo(n) for n in notas]
 
@@ -273,3 +298,43 @@ async def corrigir_item(
     regra = {"ncm": ncm if cct else None, "c_class_trib": cct, "categoria": item.categoria, "nome": item.nome}
     await run_in_threadpool(c.banco.salvar_regra, usuario.id, chave_regra(item.descricao), regra)
     return registro.model_copy(update={"id": id_})
+
+
+CABECALHO_CSV = ["data", "loja", "cnpj", "numero", "item", "nome", "categoria", "ncm", "quantidade", "unidade",
+                 "valor_unitario", "valor_total", "imposto_hoje", "imposto_2027"]
+MAX_CSV = 5000
+
+
+def _txt(v: str | None) -> str:
+    """Texto que começa com = + - @ vira fórmula no Excel: prefixa apóstrofo."""
+    v = v or ""
+    return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
+def _br(v: Decimal | None) -> str:
+    return "" if v is None else str(v).replace(".", ",")
+
+
+@router_csv.get("/notas.csv")
+async def exportar_csv(
+    request: Request, busca: str | None = Query(None, max_length=100), de: str | None = Query(None),
+    ate: str | None = Query(None), usuario: Usuario = Depends(usuario_atual),
+) -> Response:
+    """Uma linha por item; ';' e decimal com vírgula, UTF-8 com BOM para o Excel brasileiro."""
+    inicio, fim = intervalo_datas(de, ate)
+    notas, _ = await run_in_threadpool(ctx(request).banco.listar_notas, usuario.id, MAX_CSV, 0, busca, inicio, fim)
+    saida = io.StringIO()
+    w = csv.writer(saida, delimiter=";", lineterminator="\r\n")
+    w.writerow(CABECALHO_CSV)
+    for reg in reversed(notas):  # mais antiga primeiro
+        n = reg.nota
+        impostos = {i.numero: i for i in (reg.impostos.itens if reg.impostos else [])}
+        data = n.data_emissao.astimezone(FUSO).strftime("%d/%m/%Y") if n.data_emissao else ""
+        for it in n.itens:
+            imp = impostos.get(it.numero)
+            ncm = it.classificacao.ncm if it.classificacao else it.ncm
+            w.writerow([data, _txt(n.emitente.nome), n.emitente.cnpj or "", _txt(n.numero), _txt(it.descricao), _txt(it.nome),
+                        it.categoria or "", ncm or "", _br(it.quantidade), it.unidade or "", _br(it.valor_unitario),
+                        _br(it.valor_total), _br(imp.hoje if imp else None), _br(imp.ano_2027 if imp else None)])
+    return Response(content="\ufeff" + saida.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="notinha-notas.csv"'})

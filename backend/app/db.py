@@ -172,9 +172,17 @@ class Banco:
         return self._registro(linha) if linha else None
 
     def listar_notas(
-        self, usuario_id: int, limite: int = 50, offset: int = 0, busca: str | None = None
+        self, usuario_id: int, limite: int = 50, offset: int = 0, busca: str | None = None,
+        de: datetime | None = None, ate: datetime | None = None,
     ) -> tuple[list[NotaProcessada], int]:
+        """de inclusivo, ate exclusivo (instantes com fuso)."""
         filtro, params = "usuario_id = ?", [usuario_id]
+        if de is not None:
+            filtro += " AND data_emissao >= ?"
+            params.append(de.astimezone(timezone.utc).isoformat())
+        if ate is not None:
+            filtro += " AND data_emissao < ?"
+            params.append(ate.astimezone(timezone.utc).isoformat())
         if busca and busca.strip():
             termo = normalizar_busca(busca.strip()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             filtro += " AND busca LIKE ? ESCAPE '\\'"

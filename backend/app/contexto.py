@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app.auth import Usuario, usuario_de
 from app.config import Settings
 from app.db import Banco
+from app.ncm_tabela import TabelaNcm
 from app.impostos.motor import REGIMES, Calculadora
 from app.visao import ProvedorVisao
 
@@ -32,6 +33,7 @@ class Contexto:
     provedor: ProvedorVisao
     http: httpx.AsyncClient
     calculadora: Calculadora
+    tabela_ncm: TabelaNcm
 
 
 def ctx(request: Request) -> Contexto:

@@ -13,7 +13,8 @@ from app.config import Settings
 from app.contexto import Contexto, ErroApi, problema
 from app.db import Banco
 from app.impostos.motor import Calculadora
-from app.rotas import auth, conta, exemplos, gastos, notas
+from app.ncm_tabela import TabelaNcm
+from app.rotas import auth, conta, exemplos, gastos, ncm, notas
 from app.visao import ProvedorVisao, criar_provedor
 
 
@@ -41,6 +42,7 @@ def create_app(
             ),
             http=cliente,
             calculadora=calc,
+            tabela_ncm=TabelaNcm(settings.indice_ncm),
         )
         try:
             yield
@@ -75,6 +77,8 @@ def create_app(
     app.include_router(gastos.router)
     app.include_router(conta.router)
     app.include_router(exemplos.router)
+    app.include_router(ncm.router)
+    app.include_router(notas.router_csv)
     return app
 
 
