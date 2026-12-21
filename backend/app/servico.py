@@ -16,8 +16,9 @@ async def classificar(ctx: Contexto, nota: Nota) -> None:
         for item, cls in zip(faltam, await ctx.provedor.classificar_itens(faltam), strict=True):
             item.classificacao = cls
     for item in nota.itens:
-        if item.categoria is None and item.classificacao is not None:
-            item.categoria = item.classificacao.categoria
+        if item.classificacao is not None:
+            item.categoria = item.categoria or item.classificacao.categoria
+            item.nome = item.nome or item.classificacao.nome
 
 
 async def processar(

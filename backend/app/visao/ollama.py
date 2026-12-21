@@ -171,7 +171,8 @@ class ProvedorOllama:
             motivo = f"{n.get('motivo', '').strip()} {c.get('motivo', '').strip()}".strip()[:240] or "sem motivo"
             cat = c.get("categoria") if c.get("categoria") in CATEGORIAS else "outros"
             resultado.append(Classificacao(ncm=n["ncm"], c_class_trib=c["c_class_trib"], cst_ibscbs=c["c_class_trib"][:3],
-                                           confianca=round(max(conf, 0.0), 2), motivo=motivo, categoria=cat))  # type: ignore[arg-type]
+                                           confianca=round(max(conf, 0.0), 2), motivo=motivo, categoria=cat,
+                                           nome=str(c.get("nome") or "").strip()[:80] or None))  # type: ignore[arg-type]
         return resultado
 
     async def _termos_ncm(self, itens: Sequence[Item]) -> dict[int, str]:
@@ -233,12 +234,14 @@ class ProvedorOllama:
             "000001 = tributação integral, sem redução. Anexo I = cesta básica nacional. Anexo XV = hortícolas, "
             "frutas e ovos. Anexo VII = outros alimentos (redução de 60%). Anexo VIII = higiene pessoal e limpeza "
             "(redução de 60%). Medicamentos registrados na Anvisa têm redução. Escolha a redução só se o produto "
-            "for mesmo daquele anexo. Dê categoria, confianca de 0 a 1 e motivo curto.\n\n" + "\n\n".join(blocos)
+            "for mesmo daquele anexo. Dê categoria, confianca de 0 a 1, motivo curto e nome amigável do produto "
+            "com a embalagem entre parênteses, sem marca, ex.: 'Arroz branco tipo 1 (5 kg)'.\n\n" + "\n\n".join(blocos)
         )
         schema = {"type": "object", "properties": {"itens": {"type": "array", "items": {"type": "object", "properties": {
             "numero": {"type": "integer"}, "c_class_trib": {"type": "string", "enum": LISTA_FECHADA},
             "categoria": {"type": "string", "enum": CATEGORIAS}, "confianca": {"type": "number"},
-            "motivo": {"type": "string"}}, "required": ["numero", "c_class_trib", "categoria", "confianca", "motivo"]}}},
+            "motivo": {"type": "string"}, "nome": {"type": "string"}},
+            "required": ["numero", "c_class_trib", "categoria", "confianca", "motivo", "nome"]}}},
             "required": ["itens"]}
         dados = await self._chat(prompt, schema)
         saida: dict[int, dict] = {}

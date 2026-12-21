@@ -122,7 +122,7 @@ def test_post_foto_demo(client):
     assert corpo["ficticia"] is True
     item = corpo["nota"]["itens"][0]
     assert item["categoria"] == "alimentos"
-    assert item["nome"] == "Arroz branco tipo 1, 5 kg"
+    assert item["nome"] == "Arroz branco tipo 1 (5 kg)"
     tratamentos = [i["tratamento_2027"] for i in corpo["impostos"]["itens"]]
     assert tratamentos == ["zero", "seletivo", "zero", "zero", "seletivo"]
 
@@ -199,7 +199,7 @@ def test_gastos_da_conta_demo(tmp_path):
         assert float(g["total"]) > 0
         assert float(g["total_anterior_mesmo_periodo"]) >= 0
         assert {c_["categoria"] for c_ in g["categorias"]} >= {"alimentos", "bebidas"}
-        assert any(p["produto"] == "Arroz branco tipo 1, 5 kg" for p in g["precos"])
+        assert any(p["produto"] == "Arroz branco tipo 1 (5 kg)" for p in g["precos"])
         assert g["dica"] is not None
         assert len(g["ultimas_notas"]) == 4
         assert c.get("/gastos?mes=2026-13", headers=h).status_code == 422

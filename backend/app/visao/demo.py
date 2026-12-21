@@ -16,11 +16,11 @@ _CATALOGO: list[tuple[str, tuple[str, str, str, str, str]]] = [
 ]
 
 _ITENS_DEMO = [
-    ("ARROZ BRANCO TIPO 1 5KG", "Arroz branco tipo 1, 5 kg", "1", "UN", "27.90", "27.90"),
-    ("REFRIGERANTE COLA 2L", "Refrigerante de cola, 2 L", "2", "UN", "9.49", "18.98"),
+    ("ARROZ BRANCO TIPO 1 5KG", "Arroz branco tipo 1 (5 kg)", "1", "UN", "27.90", "27.90"),
+    ("REFRIGERANTE COLA 2L", "Refrigerante de cola (2 L)", "2", "UN", "9.49", "18.98"),
     ("BANANA CATURRA KG", "Banana caturra", "1.165", "KG", "4.99", "5.81"),
-    ("FEIJAO PRETO 1KG", "Feijão preto, 1 kg", "1", "UN", "8.99", "8.99"),
-    ("CERVEJA LATA 350ML", "Cerveja em lata, 350 ml", "6", "UN", "3.79", "22.74"),
+    ("FEIJAO PRETO 1KG", "Feijão preto (1 kg)", "1", "UN", "8.99", "8.99"),
+    ("CERVEJA LATA 350ML", "Cerveja em lata (350 ml)", "6", "UN", "3.79", "22.74"),
 ]
 
 
@@ -53,7 +53,7 @@ class ProvedorDemo:
             uf="RS",
             emitente=Emitente(
                 cnpj="11111111000111", nome="MERCADO EXEMPLO FICTICIO LTDA", uf="RS",
-                municipio_ibge="4314902", endereco="RUA DOS TESTES, 100, CENTRO, Porto Alegre, RS",
+                municipio_ibge="4314902", endereco="RUA DOS TESTES (100, CENTRO, Porto Alegre, RS)",
             ),
             data_emissao=datetime.fromisoformat("2026-10-15T10:05:30-03:00"),
             itens=itens,
@@ -69,15 +69,15 @@ class ProvedorDemo:
 
 # Produtos das notas de exemplo da conta demo: (descrição do cupom, nome, unidade, qtd, preço há 2 meses, mês passado, este mês)
 _PRODUTOS_CONTA_DEMO = [
-    ("ARROZ BRANCO TIPO 1 5KG", "Arroz branco tipo 1, 5 kg", "UN", "1", "25.90", "26.90", "27.90"),
-    ("FEIJAO PRETO 1KG", "Feijão preto, 1 kg", "UN", "2", "8.49", "8.99", "8.99"),
-    ("LEITE UHT INTEGRAL 1L", "Leite integral, 1 L", "UN", "6", "4.59", "4.79", "4.99"),
+    ("ARROZ BRANCO TIPO 1 5KG", "Arroz branco tipo 1 (5 kg)", "UN", "1", "25.90", "26.90", "27.90"),
+    ("FEIJAO PRETO 1KG", "Feijão preto (1 kg)", "UN", "2", "8.49", "8.99", "8.99"),
+    ("LEITE UHT INTEGRAL 1L", "Leite integral (1 L)", "UN", "6", "4.59", "4.79", "4.99"),
     ("PAO FRANCES KG", "Pão francês", "KG", "0.6", "14.90", "15.90", "15.90"),
     ("BANANA CATURRA KG", "Banana caturra", "KG", "1.2", "4.49", "4.79", "4.99"),
-    ("REFRIGERANTE COLA 2L", "Refrigerante de cola, 2 L", "UN", "2", "8.99", "9.29", "9.49"),
-    ("CERVEJA LATA 350ML", "Cerveja em lata, 350 ml", "UN", "6", "3.59", "3.69", "3.79"),
-    ("SABONETE 90G", "Sabonete, 90 g", "UN", "3", "2.49", "2.49", "2.69"),
-    ("DETERGENTE LIQUIDO 500ML", "Detergente líquido, 500 ml", "UN", "2", "2.29", "2.39", "2.49"),
+    ("REFRIGERANTE COLA 2L", "Refrigerante de cola (2 L)", "UN", "2", "8.99", "9.29", "9.49"),
+    ("CERVEJA LATA 350ML", "Cerveja em lata (350 ml)", "UN", "6", "3.59", "3.69", "3.79"),
+    ("SABONETE 90G", "Sabonete (90 g)", "UN", "3", "2.49", "2.49", "2.69"),
+    ("DETERGENTE LIQUIDO 500ML", "Detergente líquido (500 ml)", "UN", "2", "2.29", "2.39", "2.49"),
 ]
 _CATALOGO += [
     ("LEITE", ("04012010", "200003", "200", "alimentos", "Leite: cesta básica nacional (Anexo I), redução de 100%")),

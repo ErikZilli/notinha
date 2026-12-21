@@ -99,6 +99,15 @@ def _total(r: NotaProcessada) -> Decimal:
     return r.nota.total if r.nota.total is not None else sum((i.valor_total for i in r.nota.itens), ZERO)
 
 
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+
+def mes_curto(aaaa_mm: str) -> str:
+    """'2026-10' -> 'out/2026'."""
+    ano, mes = aaaa_mm.split("-")
+    return f"{MESES[int(mes) - 1]}/{ano}"
+
+
 def brl(v: Decimal) -> str:
     return f"R$ {v:.2f}".replace(".", ",")
 
@@ -187,7 +196,7 @@ def calcular_gastos(notas: list[NotaProcessada], mes: str, hoje: datetime) -> Ga
         a, b = h.historico[-2], h.historico[-1]
         dica = Dica(
             titulo=f"{h.produto} subiu {var.normalize():f}%".replace(".", ","),
-            texto=f"Passou de {brl(a.preco)} ({a.mes}) para {brl(b.preco)} ({b.mes}). Vale comparar em outra loja.",
+            texto=f"Passou de {brl(a.preco)} ({mes_curto(a.mes)}) para {brl(b.preco)} ({mes_curto(b.mes)}). Vale comparar em outra loja.",
         )
     elif categorias:
         dica = Dica(titulo=f"Maior gasto: {categorias[0].categoria}",

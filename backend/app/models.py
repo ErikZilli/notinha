@@ -37,6 +37,7 @@ class Classificacao(BaseModel):
     confianca: float = Field(ge=0, le=1)
     motivo: str
     categoria: Categoria | None = None
+    nome: str | None = None  # nome amigável sugerido pela IA
     estimativa: bool = True
 
 

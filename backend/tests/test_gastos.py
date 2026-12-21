@@ -88,6 +88,7 @@ def test_dica_aponta_maior_alta():
     assert g.dica is not None
     assert "Arroz 5 kg" in g.dica.titulo
     assert "10%" in g.dica.titulo
+    assert "(nov/2026)" in g.dica.texto and "(dez/2026)" in g.dica.texto
 
 
 def test_mes_passado_vai_ate_o_fim():
