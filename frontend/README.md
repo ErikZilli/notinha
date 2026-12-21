@@ -19,10 +19,13 @@ As telas só falam com `src/lib/api` (`NotinhaApi`, tipos em `types.ts` iguais a
 | Modo | O que faz |
 |---|---|
 | `mock` (padrão) | Tudo no navegador, com os dados fictícios do mockup. Contas ficam no `localStorage` deste navegador. |
-| `misto` | Foto, XML, link do QR e recálculo por regime no backend real (`NEXT_PUBLIC_API_URL`, padrão `http://localhost:8000`); login, nota de exemplo, lista e gastos ainda no mock. |
-| `http` | Tudo no backend (quando `/auth/*`, `/notas/exemplo`, `GET /notas` e `/gastos` existirem). |
+| `http` | Backend real em `NEXT_PUBLIC_API_URL` (padrão `http://localhost:8000`). Enquanto `GET /gastos` não existir, a tela de gastos monta o básico (total, curva e últimas notas) a partir de `GET /notas`. |
 
-Exemplo: `NEXT_PUBLIC_API_MODE=misto npm run dev` com o backend rodando (`cd backend; .venv\Scripts\python -m uvicorn app.main:app --port 8000`).
+Exemplo, com o backend rodando (`cd backend; .venv\Scripts\python -m uvicorn app.main:app --port 8000`):
+
+```powershell
+$env:NEXT_PUBLIC_API_MODE="http"; npm run dev
+```
 
 ## Testes
 
