@@ -1,0 +1,56 @@
+/** Implementação real do contrato: chama o FastAPI do backend. */
+import { ApiError, type NotinhaApi, type Regime } from "./types";
+
+const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+async function chamar<T>(caminho: string, init: RequestInit & { token?: string } = {}): Promise<T> {
+  const { token, headers, ...resto } = init;
+  const h = new Headers(headers);
+  if (token) h.set("Authorization", `Bearer ${token}`);
+  if (resto.body && !(resto.body instanceof FormData)) h.set("Content-Type", "application/json");
+
+  let resp: Response;
+  try {
+    resp = await fetch(`${BASE}${caminho}`, { ...resto, headers: h });
+  } catch {
+    throw new ApiError(0, "Não consegui falar com o servidor. Confira se o backend está rodando.");
+  }
+  if (!resp.ok) {
+    let detalhe = `Erro ${resp.status}`;
+    try {
+      const corpo = (await resp.json()) as { detail?: unknown };
+      if (typeof corpo.detail === "string") detalhe = corpo.detail;
+      else if (Array.isArray(corpo.detail)) detalhe = "Confira os dados enviados.";
+    } catch {
+      /* corpo sem JSON */
+    }
+    throw new ApiError(resp.status, detalhe);
+  }
+  if (resp.status === 204) return undefined as T;
+  return (await resp.json()) as T;
+}
+
+const qs = (regime?: Regime) => (regime ? `?regime=${regime}` : "");
+const json = (corpo: unknown) => JSON.stringify(corpo);
+function arquivo(f: File) {
+  const fd = new FormData();
+  fd.append("arquivo", f);
+  return fd;
+}
+
+export const httpApi: NotinhaApi = {
+  cadastrar: (dados) => chamar("/auth/cadastro", { method: "POST", body: json(dados) }),
+  entrar: (dados) => chamar("/auth/login", { method: "POST", body: json(dados) }),
+  entrarDemo: () => chamar("/auth/demo", { method: "POST" }),
+  sair: (token) => chamar("/auth/sair", { method: "POST", token }),
+
+  lerFoto: (token, f, regime) => chamar(`/notas/foto${qs(regime)}`, { method: "POST", body: arquivo(f), token }),
+  lerXml: (token, f, regime) => chamar(`/notas/xml${qs(regime)}`, { method: "POST", body: arquivo(f), token }),
+  lerQr: (token, url, regime) => chamar("/notas/qr", { method: "POST", body: json({ url, regime }), token }),
+  lerExemplo: (token) => chamar("/notas/exemplo", { method: "POST", token }),
+  listarNotas: (token) => chamar("/notas", { token }),
+  obterNota: (token, id, regime?: Regime) =>
+    chamar(`/notas/${encodeURIComponent(id)}${qs(regime)}`, { token }),
+
+  gastos: (token, mes) => chamar(`/gastos${mes ? `?mes=${mes}` : ""}`, { token }),
+};

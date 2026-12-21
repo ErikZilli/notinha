@@ -1,0 +1,178 @@
+/**
+ * Contrato HTTP do backend (FastAPI do Forja). Espelha backend/app/models.py.
+ * Dinheiro e percentuais chegam como string decimal (Decimal do pydantic) ou number:
+ * use `toNum` de `@/lib/format` para ler.
+ */
+
+export type Decimal = string | number;
+
+export interface Usuario {
+  id: string;
+  nome: string;
+  email: string;
+  demo: boolean;
+}
+
+export interface Sessao {
+  token: string;
+  usuario: Usuario;
+}
+
+export type Origem = "xml" | "qr" | "foto";
+export type Regime = "lucro_real" | "lucro_presumido";
+export type Categoria = "alimentos" | "bebidas" | "limpeza" | "higiene" | "hortifruti" | "padaria" | "outros";
+export type Tratamento2027 = "zero" | "reduzida" | "padrao" | "seletivo";
+
+export interface Classificacao {
+  ncm: string;
+  c_class_trib: string;
+  cst_ibscbs: string;
+  /** 0 a 1 */
+  confianca: number;
+  motivo: string;
+  estimativa: boolean;
+}
+
+export interface Item {
+  numero: number;
+  descricao: string;
+  codigo?: string | null;
+  quantidade: Decimal;
+  unidade: string;
+  valor_unitario?: Decimal | null;
+  valor_total: Decimal;
+  ncm?: string | null;
+  classificacao?: Classificacao | null;
+  /** nome amigável, ex.: "Arroz branco tipo 1, 5 kg" */
+  nome?: string | null;
+  categoria?: Categoria | null;
+}
+
+export interface Emitente {
+  cnpj?: string | null;
+  nome?: string | null;
+  uf?: string | null;
+  endereco?: string | null;
+}
+
+export interface Nota {
+  origem: Origem;
+  modelo?: "55" | "65" | null;
+  chave?: string | null;
+  uf?: string | null;
+  numero?: string | null;
+  serie?: string | null;
+  forma_pagamento?: string | null;
+  emitente: Emitente;
+  /** ISO 8601 */
+  data_emissao?: string | null;
+  itens: Item[];
+  total?: Decimal | null;
+  avisos: string[];
+}
+
+export interface Premissas {
+  regime: Regime;
+  aliquota_pis_cofins: Decimal;
+  cbs_2027: Decimal;
+  ibs_uf_2027: Decimal;
+  ibs_mun_2027: Decimal;
+  dh_fato_gerador_2027: string;
+  notas: string[];
+}
+
+export interface ImpostoItem {
+  numero: number;
+  descricao: string;
+  valor: Decimal;
+  fonte_classificacao?: "nota" | "ia" | null;
+  ncm?: string | null;
+  c_class_trib?: string | null;
+  hoje?: Decimal | null;
+  cbs?: Decimal | null;
+  ibs?: Decimal | null;
+  imposto_seletivo?: Decimal | null;
+  ano_2027?: Decimal | null;
+  estado_calculadora?: string | null;
+  /** null se o item não foi calculado (motivo em avisos) */
+  tratamento_2027?: Tratamento2027 | null;
+  avisos: string[];
+}
+
+export interface ComparacaoImpostos {
+  estimativa: boolean;
+  premissas: Premissas;
+  itens: ImpostoItem[];
+  total_hoje: Decimal;
+  total_2027: Decimal;
+  diferenca: Decimal;
+  itens_calculados: number;
+  itens_sem_calculo: number;
+  avisos: string[];
+}
+
+export interface NotaResultado {
+  id: string;
+  criado_em: string;
+  status: "processada";
+  ficticia: boolean;
+  nota: Nota;
+  impostos: ComparacaoImpostos | null;
+}
+
+export interface NotaResumo {
+  id: string;
+  loja: string;
+  data_emissao: string;
+  qtd_itens: number;
+  total: Decimal;
+  ficticia: boolean;
+}
+
+export interface PontoDia {
+  dia: number;
+  valor: Decimal;
+}
+
+export interface Gastos {
+  mes: string;
+  ate_dia: number;
+  total: Decimal;
+  total_anterior_mesmo_periodo: Decimal;
+  variacao_pct: Decimal;
+  notas_lidas: number;
+  imposto_federal_estimado: Decimal;
+  acumulado: { atual: PontoDia[]; anterior: PontoDia[] };
+  categorias: { categoria: Categoria; total: Decimal; variacao_pct: Decimal }[];
+  precos: { produto: string; categoria: Categoria; historico: { mes: string; preco: Decimal }[] }[];
+  ultimas_notas: NotaResumo[];
+  dica: { titulo: string; texto: string } | null;
+}
+
+/** Erro do backend (RFC 7807, application/problem+json): `detail` em pt-BR e o status HTTP. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/** O que as telas usam. Implementado por `http.ts` (backend real) e `mock.ts`. */
+export interface NotinhaApi {
+  cadastrar(dados: { nome: string; email: string; senha: string }): Promise<Sessao>;
+  entrar(dados: { email: string; senha: string }): Promise<Sessao>;
+  entrarDemo(): Promise<Sessao>;
+  sair(token: string): Promise<void>;
+
+  lerFoto(token: string, arquivo: File, regime?: Regime): Promise<NotaResultado>;
+  lerXml(token: string, arquivo: File, regime?: Regime): Promise<NotaResultado>;
+  lerQr(token: string, url: string, regime?: Regime): Promise<NotaResultado>;
+  lerExemplo(token: string): Promise<NotaResultado>;
+  listarNotas(token: string): Promise<NotaResumo[]>;
+  obterNota(token: string, id: string, regime?: Regime): Promise<NotaResultado>;
+
+  gastos(token: string, mes?: string): Promise<Gastos>;
+}
