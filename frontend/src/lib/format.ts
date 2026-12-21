@@ -55,3 +55,8 @@ export const CATEGORIAS: Record<Categoria, { nome: string; cor: string; icone: s
   padaria: { nome: "Padaria", cor: "var(--c-pad)", icone: "c-pad" },
   outros: { nome: "Outros", cor: "var(--c-out)", icone: "c-out" },
 };
+
+/** Troca "2026-10" (ano-mês cru) por "out/2026" num texto livre, como o da dica da IA. */
+export function mesesNoTexto(texto: string): string {
+  return texto.replace(/\b(\d{4})-(0[1-9]|1[0-2])\b(?!-\d)/g, (_, a: string, m: string) => `${mesCurto(Number(m))}/${a}`);
+}

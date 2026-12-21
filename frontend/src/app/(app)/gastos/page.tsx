@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CatIcon, Icon } from "@/components/Icons";
 import { api, ApiError, type Gastos } from "@/lib/api";
-import { CATEGORIAS, brl, mesCurto, nomeMes, num, partesData, pct, toNum } from "@/lib/format";
+import { CATEGORIAS, brl, mesCurto, mesesNoTexto, nomeMes, num, partesData, pct, toNum } from "@/lib/format";
 import { useSessao } from "@/lib/sessao";
 
 export default function MeusGastos() {
@@ -123,7 +123,7 @@ function Painel({ g }: { g: Gastos }) {
           <div className="bubble">
             {g.dica ? (
               <>
-                <b>{g.dica.titulo}</b> {g.dica.texto}
+                <b>{mesesNoTexto(g.dica.titulo)}</b> {mesesNoTexto(g.dica.texto)}
               </>
             ) : (
               "Leia mais algumas notas e eu aponto o que subiu, o que baixou e o que muda com a reforma."
