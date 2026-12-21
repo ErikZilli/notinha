@@ -1,16 +1,29 @@
 """Provedores de visão plugáveis. Nunca gastar sem OK: anthropic só com chave do próprio usuário."""
+import httpx
+
 from app.visao.base import OpcaoClassificacao, ProvedorIndisponivel, ProvedorVisao
 from app.visao.demo import ProvedorDemo
+from app.visao.ollama import ProvedorOllama, ValidadorFiscal
 
-PROVEDORES_PLANEJADOS = frozenset({"ollama", "anthropic"})
 
-
-def criar_provedor(nome: str, settings: object | None = None) -> ProvedorVisao:
+def criar_provedor(
+    nome: str,
+    *,
+    http: httpx.AsyncClient | None = None,
+    validador: ValidadorFiscal | None = None,
+    ollama_url: str = "http://localhost:11434",
+    ollama_modelo: str = "qwen2.5vl:7b",
+) -> ProvedorVisao:
     if nome == "demo":
         return ProvedorDemo()
-    if nome in PROVEDORES_PLANEJADOS:
-        raise ProvedorIndisponivel(f"provedor '{nome}' ainda não implementado; use 'demo'")
+    if nome == "ollama":
+        if http is None or validador is None:
+            raise ProvedorIndisponivel("provedor 'ollama' precisa de cliente HTTP e da calculadora")
+        return ProvedorOllama(http, validador, base_url=ollama_url, modelo=ollama_modelo)
+    if nome == "anthropic":
+        raise ProvedorIndisponivel("provedor 'anthropic' ainda não implementado; use 'ollama' ou 'demo'")
     raise ValueError(f"provedor desconhecido: {nome}")
 
 
-__all__ = ["OpcaoClassificacao", "ProvedorDemo", "ProvedorIndisponivel", "ProvedorVisao", "criar_provedor"]
+__all__ = ["OpcaoClassificacao", "ProvedorDemo", "ProvedorIndisponivel", "ProvedorOllama", "ProvedorVisao",
+           "criar_provedor"]

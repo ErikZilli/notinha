@@ -16,6 +16,8 @@ class Settings:
     db_path: Path = field(default_factory=lambda: Path(os.environ.get("NFIA_DB_PATH", BACKEND_DIR / "data" / "notas.db")))
     calculadora_url: str = field(default_factory=lambda: os.environ.get("NFIA_CALCULADORA_URL", "http://localhost:8080"))
     provedor_visao: str = field(default_factory=lambda: os.environ.get("NFIA_PROVEDOR_VISAO", "demo"))
+    ollama_url: str = field(default_factory=lambda: os.environ.get("NFIA_OLLAMA_URL", "http://localhost:11434"))
+    ollama_modelo: str = field(default_factory=lambda: os.environ.get("NFIA_OLLAMA_MODELO", "qwen2.5vl:7b"))
     regime_padrao: str = field(default_factory=lambda: os.environ.get("NFIA_REGIME_PADRAO", "lucro_real"))
     # 2027: CBS efetiva 10,4% (referência 10,5% menos 0,1 ponto, Res. Senado 61/2026; LC 214 art. 346).
     cbs_2027: Decimal = field(default_factory=lambda: _dec_env("NFIA_CBS_2027", "10.4"))

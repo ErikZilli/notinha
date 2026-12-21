@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 ROTA_OBSERVABILIDADE = "/api/calculadora/observabilidade/regime-geral"
+ROTA_DADOS = "/api/calculadora/dados-abertos"
 ESTADOS_CALCULADOS = frozenset({"CALCULADO", "CALCULO_SIMULADO"})
 
 
@@ -167,3 +168,30 @@ class CalculadoraClient:
             raise CalculadoraIndisponivel(f"calculadora respondeu {resp.status_code}")
         dados = resp.json()
         return ResultadoCalculo(itens=[_resultado_item(o) for o in dados.get("objetos") or []])
+
+    async def _get_json(self, rota: str, params: dict[str, str]) -> Any:
+        try:
+            resp = await self._http.get(self._base + ROTA_DADOS + rota, params=params, timeout=self._timeout)
+        except httpx.HTTPError as exc:
+            raise CalculadoraIndisponivel(f"sem conexão com a calculadora: {exc.__class__.__name__}") from exc
+        if resp.status_code == 404:
+            return None
+        if resp.status_code != 200:
+            raise CalculadoraIndisponivel(f"calculadora respondeu {resp.status_code}")
+        return resp.json()
+
+    async def ncm_existe(self, ncm: str, data: str) -> bool:
+        return await self._get_json("/ncm", {"ncm": ncm, "data": data}) is not None
+
+    async def par_valido(self, ncm: str, c_class_trib: str, data: str) -> bool:
+        """NCM vinculada à cClassTrib na data (tabela oficial)."""
+        dados = await self._get_json(
+            "/classificacoes-tributarias/ncm-aplicavel",
+            {"cClassTrib": c_class_trib, "ncm": ncm, "dataOcorrenciaFatoGerador": data},
+        )
+        return bool(dados and dados.get("valido"))
+
+    async def classificacoes(self, data: str) -> dict[str, str]:
+        """cClassTrib -> descrição oficial (CBS/IBS)."""
+        dados = await self._get_json("/classificacoes-tributarias/cbs-ibs", {"data": data}) or []
+        return {str(c["codigo"]): str(c["descricao"]) for c in dados}

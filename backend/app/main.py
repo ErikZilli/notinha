@@ -29,12 +29,17 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         cliente = http or httpx.AsyncClient()
+        calc = calculadora or CalculadoraClient(settings.calculadora_url, cliente)
         app.state.ctx = Contexto(
             settings=settings,
             banco=Banco(settings.db_path),
-            provedor=provedor or criar_provedor(settings.provedor_visao, settings),
+            provedor=provedor or criar_provedor(
+                settings.provedor_visao, http=cliente,
+                validador=calc if isinstance(calc, CalculadoraClient) else None,
+                ollama_url=settings.ollama_url, ollama_modelo=settings.ollama_modelo,
+            ),
             http=cliente,
-            calculadora=calculadora or CalculadoraClient(settings.calculadora_url, cliente),
+            calculadora=calc,
         )
         try:
             yield

@@ -19,9 +19,15 @@ def test_fabrica_devolve_demo():
 
 
 @pytest.mark.parametrize("nome", ["ollama", "anthropic"])
-def test_provedores_reais_ainda_nao_ligados(nome):
+def test_provedores_sem_dependencias_indisponiveis(nome):
     with pytest.raises(ProvedorIndisponivel):
         criar_provedor(nome)
+
+
+async def test_fabrica_ollama_com_http_e_calculadora():
+    async with httpx.AsyncClient() as http:
+        prov = criar_provedor("ollama", http=http, validador=CalculadoraClient("http://x", http))
+    assert prov.nome == "ollama"
 
 
 def test_provedor_desconhecido():

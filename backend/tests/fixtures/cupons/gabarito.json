@@ -1,0 +1,317 @@
+[
+ {
+  "arquivo": "cupom_1.png",
+  "loja": "MERCADO BOM PRECO FICTICIO LTDA",
+  "cnpj": "11222333000181",
+  "total": "94.95",
+  "itens": [
+   {
+    "descricao": "ARROZ PARBOILIZADO T1 5KG",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "24.90",
+    "ncm_aceitos": [
+     "10063021",
+     "10063011"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "FEIJAO CARIOCA 1KG",
+    "quantidade": "2",
+    "unidade": "UN",
+    "valor_total": "15.98",
+    "ncm_aceitos": [
+     "07133399",
+     "07133319"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "LEITE UHT INTEGRAL 1L",
+    "quantidade": "6",
+    "unidade": "UN",
+    "valor_total": "29.34",
+    "ncm_aceitos": [
+     "04012010",
+     "04011010"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "BANANA PRATA KG",
+    "quantidade": "1.250",
+    "unidade": "KG",
+    "valor_total": "7.48",
+    "ncm_aceitos": [
+     "08039000"
+    ],
+    "cclasstrib_aceitos": [
+     "200014"
+    ],
+    "categoria": "hortifruti"
+   },
+   {
+    "descricao": "REFRIG GUARANA 2L",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "8.49",
+    "ncm_aceitos": [
+     "22021000"
+    ],
+    "cclasstrib_aceitos": [
+     "000001"
+    ],
+    "categoria": "bebidas"
+   },
+   {
+    "descricao": "SABONETE ERVA DOCE 85G",
+    "quantidade": "4",
+    "unidade": "UN",
+    "valor_total": "8.76",
+    "ncm_aceitos": [
+     "34011190"
+    ],
+    "cclasstrib_aceitos": [
+     "200035"
+    ],
+    "categoria": "higiene"
+   }
+  ]
+ },
+ {
+  "arquivo": "cupom_2.png",
+  "loja": "PANIFICADORA TRIGO DOURADO FICTICIA",
+  "cnpj": "22333444000105",
+  "total": "55.28",
+  "itens": [
+   {
+    "descricao": "PAO FRANCES KG",
+    "quantidade": "0.480",
+    "unidade": "KG",
+    "valor_total": "8.11",
+    "ncm_aceitos": [
+     "19059090"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "padaria"
+   },
+   {
+    "descricao": "CAFE TORRADO MOIDO 500G",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "21.90",
+    "ncm_aceitos": [
+     "09012100"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "ACUCAR REFINADO 1KG",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "4.79",
+    "ncm_aceitos": [
+     "17019900"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "MANTEIGA C/ SAL 200G",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "12.50",
+    "ncm_aceitos": [
+     "04051000"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "PRESUNTO FATIADO KG",
+    "quantidade": "0.200",
+    "unidade": "KG",
+    "valor_total": "7.98",
+    "ncm_aceitos": [
+     "16024900",
+     "16024100"
+    ],
+    "cclasstrib_aceitos": [
+     "000001"
+    ],
+    "categoria": "alimentos"
+   }
+  ]
+ },
+ {
+  "arquivo": "cupom_3.png",
+  "loja": "FARMACIA SAUDE E VIDA FICTICIA",
+  "cnpj": "33444555000130",
+  "total": "40.77",
+  "itens": [
+   {
+    "descricao": "DIPIRONA SODICA 500MG 10CP",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "6.90",
+    "ncm_aceitos": [
+     "30049099",
+     "30049069"
+    ],
+    "cclasstrib_aceitos": [
+     "200032",
+     "200009"
+    ],
+    "categoria": "higiene"
+   },
+   {
+    "descricao": "CREME DENTAL 90G",
+    "quantidade": "2",
+    "unidade": "UN",
+    "valor_total": "8.98",
+    "ncm_aceitos": [
+     "33061000"
+    ],
+    "cclasstrib_aceitos": [
+     "200035"
+    ],
+    "categoria": "higiene"
+   },
+   {
+    "descricao": "SHAMPOO 350ML",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "18.90",
+    "ncm_aceitos": [
+     "33051000"
+    ],
+    "cclasstrib_aceitos": [
+     "000001"
+    ],
+    "categoria": "higiene"
+   },
+   {
+    "descricao": "ABSORVENTE C/ ABAS 8UN",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "5.99",
+    "ncm_aceitos": [
+     "96190000"
+    ],
+    "cclasstrib_aceitos": [
+     "200013"
+    ],
+    "categoria": "higiene"
+   }
+  ]
+ },
+ {
+  "arquivo": "cupom_4.png",
+  "loja": "HORTIFRUTI E BEBIDAS FICTICIO ME",
+  "cnpj": "44555666000174",
+  "total": "81.57",
+  "itens": [
+   {
+    "descricao": "TOMATE ITALIANO KG",
+    "quantidade": "0.860",
+    "unidade": "KG",
+    "valor_total": "6.44",
+    "ncm_aceitos": [
+     "07020000"
+    ],
+    "cclasstrib_aceitos": [
+     "200014"
+    ],
+    "categoria": "hortifruti"
+   },
+   {
+    "descricao": "OVOS BRANCOS DZ",
+    "quantidade": "1",
+    "unidade": "DZ",
+    "valor_total": "11.90",
+    "ncm_aceitos": [
+     "04072100",
+     "04072900"
+    ],
+    "cclasstrib_aceitos": [
+     "200014"
+    ],
+    "categoria": "hortifruti"
+   },
+   {
+    "descricao": "MACARRAO ESPAGUETE 500G",
+    "quantidade": "2",
+    "unidade": "UN",
+    "valor_total": "8.58",
+    "ncm_aceitos": [
+     "19021900",
+     "19021100"
+    ],
+    "cclasstrib_aceitos": [
+     "200003"
+    ],
+    "categoria": "alimentos"
+   },
+   {
+    "descricao": "CERVEJA PILSEN LATA 350ML",
+    "quantidade": "12",
+    "unidade": "UN",
+    "valor_total": "41.88",
+    "ncm_aceitos": [
+     "22030000"
+    ],
+    "cclasstrib_aceitos": [
+     "000001"
+    ],
+    "categoria": "bebidas"
+   },
+   {
+    "descricao": "AGUA MINERAL S/ GAS 1,5L",
+    "quantidade": "2",
+    "unidade": "UN",
+    "valor_total": "5.98",
+    "ncm_aceitos": [
+     "22011000"
+    ],
+    "cclasstrib_aceitos": [
+     "000001"
+    ],
+    "categoria": "bebidas"
+   },
+   {
+    "descricao": "CHOCOLATE AO LEITE 90G",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_total": "6.79",
+    "ncm_aceitos": [
+     "18063210",
+     "18063220",
+     "18069000"
+    ],
+    "cclasstrib_aceitos": [
+     "000001"
+    ],
+    "categoria": "outros"
+   }
+  ]
+ }
+]
