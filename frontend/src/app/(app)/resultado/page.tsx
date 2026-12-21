@@ -228,7 +228,7 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
     setErro(null);
     setMudando(true);
     try {
-      gravarNotaAtual(await api.obterNota(token, resultado.id, r));
+      gravarNotaAtual(resultado.id === null ? await api.lerExemplo(token, r) : await api.obterNota(token, resultado.id, r));
     } catch (e) {
       setErro(e instanceof ApiError ? e.message : "Não consegui recalcular agora.");
     } finally {
@@ -299,11 +299,13 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
         </p>
       )}
       <ul className="prem">
-        <li>
-          <span>
-            <b>Só a parte federal.</b> ICMS não muda em 2027, por isso fica fora da conta.
-          </span>
-        </li>
+        {imp.premissas.notas.length === 0 && (
+          <li>
+            <span>
+              <b>Só a parte federal.</b> ICMS não muda em 2027, por isso fica fora da conta.
+            </span>
+          </li>
+        )}
         <li>
           <span>
             <b>Hoje:</b> PIS/Cofins de {pct(aliq, 2)} sobre o valor do item.{nomesZero && ` ${nomesZero} já ${zero.length > 1 ? "têm" : "tem"} alíquota zero.`}

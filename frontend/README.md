@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Notinha (frontend)
 
-## Getting Started
+> **Projeto de portfólio (demonstração). Cadastro simplificado, sem verificação de e-mail. Não use uma senha que você usa em outros lugares e não envie notas com dados pessoais.**
 
-First, run the development server:
+Next.js 16 + TypeScript. Três telas (Ler nota, Resultado da nota, Meus gastos) e cadastro/login simples com o botão **Testar sem cadastro** (conta de demonstração, só leitura). Visual: `../design/mockup.html`.
+
+## Rodar
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd frontend
+npm install
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## API
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+As telas só falam com `src/lib/api` (`NotinhaApi`, tipos em `types.ts` iguais ao contrato do backend). O modo vem de `NEXT_PUBLIC_API_MODE`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Modo | O que faz |
+|---|---|
+| `mock` (padrão) | Tudo no navegador, com os dados fictícios do mockup. Contas ficam no `localStorage` deste navegador. |
+| `misto` | Foto, XML, link do QR e recálculo por regime no backend real (`NEXT_PUBLIC_API_URL`, padrão `http://localhost:8000`); login, nota de exemplo, lista e gastos ainda no mock. |
+| `http` | Tudo no backend (quando `/auth/*`, `/notas/exemplo`, `GET /notas` e `/gastos` existirem). |
 
-## Learn More
+Exemplo: `NEXT_PUBLIC_API_MODE=misto npm run dev` com o backend rodando (`cd backend; .venv\Scripts\python -m uvicorn app.main:app --port 8000`).
 
-To learn more about Next.js, take a look at the following resources:
+## Testes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx playwright install chromium   # uma vez
+npm run test:e2e                   # fluxo demo, demo só leitura e cadastro, em 1440 e 390 px
+node e2e/prints.mjs                # com o dev server no ar: prints do mockup e do app em e2e/prints/
+```

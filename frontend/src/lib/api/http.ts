@@ -1,5 +1,6 @@
 /** Implementação real do contrato: chama o FastAPI do backend. */
-import { ApiError, type NotinhaApi, type Regime } from "./types";
+import { gastosDeResumos } from "./resumo";
+import { ApiError, type Gastos, type NotaResumo, type NotinhaApi, type Regime } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -47,10 +48,20 @@ export const httpApi: NotinhaApi = {
   lerFoto: (token, f, regime) => chamar(`/notas/foto${qs(regime)}`, { method: "POST", body: arquivo(f), token }),
   lerXml: (token, f, regime) => chamar(`/notas/xml${qs(regime)}`, { method: "POST", body: arquivo(f), token }),
   lerQr: (token, url, regime) => chamar("/notas/qr", { method: "POST", body: json({ url, regime }), token }),
-  lerExemplo: (token) => chamar("/notas/exemplo", { method: "POST", token }),
+  lerExemplo: (token, regime) => chamar(`/notas/exemplo${qs(regime)}`, { method: "POST", token }),
   listarNotas: (token) => chamar("/notas", { token }),
   obterNota: (token, id, regime?: Regime) =>
-    chamar(`/notas/${encodeURIComponent(id)}${qs(regime)}`, { token }),
+    chamar(`/notas/${encodeURIComponent(String(id))}${qs(regime)}`, { token }),
 
-  gastos: (token, mes) => chamar(`/gastos${mes ? `?mes=${mes}` : ""}`, { token }),
+  async gastos(token, mes) {
+    try {
+      return await chamar<Gastos>(`/gastos${mes ? `?mes=${mes}` : ""}`, { token });
+    } catch (e) {
+      // GET /gastos ainda não existe no backend: monta o básico a partir da lista de notas
+      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) {
+        return gastosDeResumos(await chamar<NotaResumo[]>("/notas", { token }));
+      }
+      throw e;
+    }
+  },
 };

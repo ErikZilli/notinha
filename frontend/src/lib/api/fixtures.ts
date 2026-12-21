@@ -84,7 +84,7 @@ export function notaExemplo(id: string = EXEMPLO_ID, regime: Regime = "lucro_rea
     nota: {
       origem: "foto",
       modelo: "65",
-      chave: "43261200000000000000650010000451210000004512",
+      chave: "4326 1200 0000 0000 0000 6500 1000 0045 1210 0000 4512".replace(/ /g, ""),
       uf: "RS",
       numero: "004512",
       serie: "001",

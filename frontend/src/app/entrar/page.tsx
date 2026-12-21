@@ -89,8 +89,18 @@ export default function Entrar() {
 
       <section className="auth-r">
         <div className="auth-card">
-          <h2>{aba === "cadastro" ? "Crie sua conta" : "Entre na sua conta"}</h2>
-          <p>Cada pessoa vê só as próprias notas.</p>
+          <h2>Comece por aqui</h2>
+          <p>Teste em 1 clique ou crie uma conta. Cada pessoa vê só as próprias notas.</p>
+
+          <button type="button" className="btn btn-lime btn-block demo-btn" onClick={() => concluir(api.entrarDemo, "demo")} disabled={enviando !== null}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              Testar sem cadastro
+              <Icon id="i-arrow" size={17} />
+            </span>
+            <small>conta de demonstração com notas de exemplo, em 1 clique</small>
+          </button>
+
+          <div className="or">ou use sua conta</div>
 
           <div className="tabs" role="tablist" aria-label="Entrar ou criar conta">
             <button type="button" role="tab" aria-selected={aba === "cadastro"} onClick={() => trocar("cadastro")}>
@@ -134,16 +144,6 @@ export default function Entrar() {
               {aba === "cadastro" ? "Criar conta" : "Entrar"}
             </button>
           </form>
-
-          <div className="or">ou</div>
-
-          <button type="button" className="btn btn-lime btn-block demo-btn" onClick={() => concluir(api.entrarDemo, "demo")} disabled={enviando !== null}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              Testar sem cadastro
-              <Icon id="i-arrow" size={17} />
-            </span>
-            <small>conta de demonstração com notas de exemplo, em 1 clique</small>
-          </button>
 
           <div className="aviso" role="note">
             <Icon id="i-lock" size={17} />

@@ -72,7 +72,7 @@ function salvarLeitura(token: string): NotaResultado {
 
 function resumo(n: NotaResultado): NotaResumo {
   return {
-    id: n.id,
+    id: n.id ?? EXEMPLO_ID,
     loja: n.nota.emitente.nome ?? "Loja",
     data_emissao: n.nota.data_emissao ?? "",
     qtd_itens: n.nota.itens.length,
@@ -164,10 +164,11 @@ export const mockApi: NotinhaApi = {
     return salvarLeitura(token);
   },
 
-  async lerExemplo(token) {
+  async lerExemplo(token, regime) {
     await espera(150);
     quem(token);
-    return notaExemplo(EXEMPLO_ID);
+    // como no backend: a nota de exemplo não é gravada, por isso vem sem id
+    return { ...notaExemplo(EXEMPLO_ID, regime), id: null };
   },
 
   async listarNotas(token) {
@@ -177,8 +178,9 @@ export const mockApi: NotinhaApi = {
     return (conta?.notas ?? []).map((id) => resumo(notaExemplo(id)));
   },
 
-  async obterNota(token, id, regime: Regime = "lucro_real") {
+  async obterNota(token, idBruto, regime: Regime = "lucro_real") {
     await espera(120);
+    const id = String(idBruto);
     const { usuario, conta } = quem(token);
     const minha = usuario.demo ? id === EXEMPLO_ID : (conta?.notas.includes(id) ?? false) || id === EXEMPLO_ID;
     if (!minha) throw new ApiError(404, "Nota não encontrada.");

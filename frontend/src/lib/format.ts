@@ -35,9 +35,9 @@ export const mesCurto = (m: number) => MESES_CURTOS[m - 1] ?? "";
 
 /** Lê data e hora como estão no ISO (horário da loja), sem converter fuso. */
 export function partesData(iso: string | null | undefined) {
-  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
+  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/);
   if (!m) return null;
-  return { ano: +m[1], mes: +m[2], dia: +m[3], hora: m[4] ?? "", min: m[5] ?? "" };
+  return { ano: +m[1], mes: +m[2], dia: +m[3], hora: m[4] ?? "", min: m[5] ?? "", seg: m[6] ?? "" };
 }
 
 export function fmtData(iso: string | null | undefined): string {

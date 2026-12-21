@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icons";
 import { Leitura } from "@/components/Leitura";
 import { api, ApiError, type NotaResultado } from "@/lib/api";
-import { EXEMPLO_ID } from "@/lib/api/fixtures";
 import { gravarNotaAtual, useNotaAtual, useSessao } from "@/lib/sessao";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -68,7 +67,9 @@ export default function LerNota() {
     void ler("link do QR code", () => api.lerQr(token, url));
   }
 
-  const nomeArquivo = arquivo ?? (nota?.id === EXEMPLO_ID ? "cupom-girassol.jpg" : nota ? "nota lida" : null);
+  const exemplo = nota?.id === null;
+  const nomeArquivo =
+    arquivo ?? (exemplo ? (nota?.nota.emitente.nome === "Mercado Girassol" ? "cupom-girassol.jpg" : "nota de exemplo") : nota ? "nota lida" : null);
 
   return (
     <section className="screen" aria-label="Ler nota">
@@ -145,7 +146,7 @@ export default function LerNota() {
       )}
 
       {nota ? (
-        <Leitura key={nota.id + nota.criado_em} resultado={nota} onVerResultado={() => router.push("/resultado")} />
+        <Leitura key={`${nota.id}-${nota.criado_em}-${nota.impostos?.premissas.regime}`} resultado={nota} onVerResultado={() => router.push("/resultado")} />
       ) : (
         <div className="stage" aria-busy="true" />
       )}

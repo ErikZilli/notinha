@@ -50,6 +50,11 @@ function QrFicticio() {
   );
 }
 
+const fmtCnpj = (c: string) => {
+  const d = c.replace(/\D/g, "");
+  return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : c;
+};
+
 const grupos4 = (s: string) => s.replace(/\D/g, "").replace(/(.{4})/g, "$1 ").trim();
 
 /** Palco escuro: cupom com o feixe de leitura à esquerda e os itens "saltando" à direita. */
@@ -125,7 +130,7 @@ export function Leitura({ resultado, onVerResultado }: { resultado: NotaResultad
             <div className="p-c p-store">{loja.toUpperCase()}</div>
             {resultado.ficticia && <div className="p-c">LOJA FICTÍCIA PARA DEMONSTRAÇÃO</div>}
             {nota.emitente.endereco && <div className="p-c">{nota.emitente.endereco.toUpperCase()}</div>}
-            {nota.emitente.cnpj && <div className="p-c">CNPJ {nota.emitente.cnpj}</div>}
+            {nota.emitente.cnpj && <div className="p-c">CNPJ {fmtCnpj(nota.emitente.cnpj)}</div>}
             <div className="p-sep" />
             <div className="p-c" style={{ fontSize: "9.4px" }}>
               DOCUMENTO AUXILIAR DA NOTA FISCAL
@@ -183,7 +188,7 @@ export function Leitura({ resultado, onVerResultado }: { resultado: NotaResultad
             )}
             {p && (
               <div className="p-c">
-                {fmtData(nota.data_emissao)} {p.hora ? `${p.hora}:${p.min}` : ""}
+                {fmtData(nota.data_emissao)} {p.hora ? `${p.hora}:${p.min}${p.seg ? `:${p.seg}` : ""}` : ""}
               </div>
             )}
             {nota.chave && (

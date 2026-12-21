@@ -6,8 +6,10 @@
 
 export type Decimal = string | number;
 
+export type Id = string | number;
+
 export interface Usuario {
-  id: string;
+  id: Id;
   nome: string;
   email: string;
   demo: boolean;
@@ -112,7 +114,8 @@ export interface ComparacaoImpostos {
 }
 
 export interface NotaResultado {
-  id: string;
+  /** null na nota de exemplo (não é gravada) */
+  id: Id | null;
   criado_em: string;
   status: "processada";
   ficticia: boolean;
@@ -121,7 +124,7 @@ export interface NotaResultado {
 }
 
 export interface NotaResumo {
-  id: string;
+  id: Id;
   loja: string;
   data_emissao: string;
   qtd_itens: number;
@@ -170,9 +173,9 @@ export interface NotinhaApi {
   lerFoto(token: string, arquivo: File, regime?: Regime): Promise<NotaResultado>;
   lerXml(token: string, arquivo: File, regime?: Regime): Promise<NotaResultado>;
   lerQr(token: string, url: string, regime?: Regime): Promise<NotaResultado>;
-  lerExemplo(token: string): Promise<NotaResultado>;
+  lerExemplo(token: string, regime?: Regime): Promise<NotaResultado>;
   listarNotas(token: string): Promise<NotaResumo[]>;
-  obterNota(token: string, id: string, regime?: Regime): Promise<NotaResultado>;
+  obterNota(token: string, id: Id, regime?: Regime): Promise<NotaResultado>;
 
   gastos(token: string, mes?: string): Promise<Gastos>;
 }
