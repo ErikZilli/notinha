@@ -46,7 +46,7 @@ class IndiceNcm:
             pos = set(termos(e.get("posicao", "")))
             cap = set(termos(e.get("capitulo", "")))
             texto = re.sub(r"<[^>]+>", "", f"{e.get('posicao', '')} > {e.get('folha', '')}").strip()
-            self._entradas.append((e["ncm"], folha, pos, cap, texto[:220]))
+            self._entradas.append((e["ncm"], folha, pos, cap, texto[:160]))
 
     @classmethod
     def carregar(cls, caminho: Path) -> "IndiceNcm | None":

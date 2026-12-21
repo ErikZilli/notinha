@@ -71,6 +71,9 @@ def _data(texto: str | None) -> datetime | None:
     return None
 
 
+LOTE = 4
+
+
 class ProvedorOllama:
     nome = "ollama"
 
@@ -92,7 +95,7 @@ class ProvedorOllama:
         try:
             resp = await self._http.post(self._base + "/api/chat", timeout=self._timeout, json={
                 "model": self.modelo, "stream": False, "format": schema, "messages": [msg],
-                "options": {"temperature": 0},
+                "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 2048},
             })
         except httpx.HTTPError as exc:
             raise ValueError(f"Ollama indisponível ({exc.__class__.__name__}); rode 'ollama serve'") from exc
@@ -153,6 +156,11 @@ class ProvedorOllama:
             return []
         if self._indice is None:
             return [None for _ in itens]
+        if len(itens) > LOTE:  # lotes pequenos: o 7B corta a resposta quando o prompt fica longo
+            saida: list[Classificacao | None] = []
+            for i in range(0, len(itens), LOTE):
+                saida += await self.classificar_itens(itens[i:i + LOTE], opcoes)
+            return saida
         termos = await self._termos_ncm(itens)
         candidatos = {i.numero: self._indice.buscar(f"{i.descricao} {termos.get(i.numero, '')}", 12) for i in itens}
         escolha_ncm = await self._escolher_ncm(itens, candidatos)
@@ -233,8 +241,9 @@ class ProvedorOllama:
             "produto SOMENTE entre as opções abaixo dele, que já são as permitidas para o NCM pela tabela oficial. "
             "000001 = tributação integral, sem redução. Anexo I = cesta básica nacional. Anexo XV = hortícolas, "
             "frutas e ovos. Anexo VII = outros alimentos (redução de 60%). Anexo VIII = higiene pessoal e limpeza "
-            "(redução de 60%). Medicamentos registrados na Anvisa têm redução. Escolha a redução só se o produto "
-            "for mesmo daquele anexo. Dê categoria, confianca de 0 a 1, motivo curto e nome amigável do produto "
+            "(redução de 60%). Medicamentos registrados na Anvisa têm redução. IMPORTANTE: as opções já foram "
+            "filtradas pela tabela oficial; se aparece uma opção com redução, o NCM está listado naquele anexo, então "
+            "prefira a redução e só escolha 000001 se o produto claramente não for do tipo descrito no anexo. Dê categoria, confianca de 0 a 1, motivo curto e nome amigável do produto "
             "com a embalagem entre parênteses, sem marca, ex.: 'Arroz branco tipo 1 (5 kg)'.\n\n" + "\n\n".join(blocos)
         )
         schema = {"type": "object", "properties": {"itens": {"type": "array", "items": {"type": "object", "properties": {
