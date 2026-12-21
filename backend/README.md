@@ -33,7 +33,14 @@ Tudo em `/notas` e `/gastos` exige `Authorization: Bearer <token>`. A conta demo
 | POST | `/auth/demo` | entra na conta demo (só leitura; volta ao estado original) |
 | GET | `/auth/eu` | usuário do token |
 | POST | `/auth/sair` | invalida o token (204) |
-| GET | `/notas?limite=20&offset=0` | lista do usuário (cabeçalho `X-Total-Count`) |
+| GET | `/conta` | `{id, nome, email, demo, criado_em, total_notas}` |
+| PATCH | `/conta` | `{nome?, email?, senha_atual?}`: trocar o e-mail exige a senha atual (401 se errada); 409 e-mail já usado |
+| PUT | `/conta/senha` | `{senha_atual, senha_nova}` -> `{token, usuario}`: todas as sessões antigas param de valer |
+| DELETE | `/conta` | corpo `{senha}`: apaga a conta, as notas e as sessões (204) |
+| GET | `/notas?limite=20&offset=0&busca=` | lista do usuário (cabeçalho `X-Total-Count`); `busca` filtra por loja ou item, sem diferença de acento |
+| DELETE | `/notas/{id}` | apaga a nota (204; 404 se não for sua) |
+| GET | `/exemplos` | exemplos públicos reais (`backend/exemplos/publicos/`, fontes no `FONTES.md` de lá): título, tipo, fonte, destaque, itens e total |
+| POST | `/exemplos/{id}/ler?regime=` | processa o exemplo como se o usuário tivesse enviado (na demo não grava) |
 | GET | `/gastos?mes=AAAA-MM` | total do mês, por categoria, variação de preço do mesmo produto, dica |
 | POST | `/notas/exemplo?regime=` | processa uma nota fictícia de exemplo |
 | POST | `/notas/chave` | `{chave, regime?}`: decodifica a chave (UF, AAMM, CNPJ, modelo, série, número, DV), busca a empresa na BrasilAPI (cache 30 dias, timeout 5 s) e, se for NFC-e do RS, completa pelo SVRS. Outros casos voltam `status: parcial` |
@@ -61,7 +68,9 @@ ollama pull qwen2.5vl:7b
 $env:NFIA_PROVEDOR_VISAO = "ollama"
 ```
 
-Como classifica (tudo de lista fechada, nada inventado): (1) o modelo traduz a descrição do cupom para termos da Tabela NCM; (2) uma busca local no índice oficial devolve 12 NCM candidatos e o modelo escolhe um; (3) a calculadora diz quais cClassTrib da lista valem para aquele NCM e o modelo escolhe entre elas. Toda classificação sai como estimativa, com confiança e motivo.
+Nota com NCM mas sem grupo IBS/CBS (as NF-e de hoje) não usa IA: o NCM é cruzado com a tabela oficial da calculadora (`app/impostos/por_ncm.py`). Atenção: 200009, 200013 e 200032 (medicamentos e absorventes) não têm lista de NCM na tabela, a calculadora aceita qualquer NCM; aqui elas só valem nos capítulos 30 e 9619. CFOP 7xxx é exportação (410004, imune).
+
+Como a IA classifica foto de cupom (tudo de lista fechada, nada inventado): (1) o modelo traduz a descrição do cupom para termos da Tabela NCM; (2) uma busca local no índice oficial devolve 12 NCM candidatos e o modelo escolhe um; (3) a calculadora diz quais cClassTrib da lista valem para aquele NCM e o modelo escolhe entre elas. Toda classificação sai como estimativa, com confiança e motivo.
 
 ### Precisão medida (2026-12-21)
 
@@ -84,4 +93,4 @@ Leitura honesta: a leitura da foto é confiável; a classificação fiscal com u
 
 ## Configuração (variáveis de ambiente)
 
-`NFIA_DB_PATH`, `NFIA_CALCULADORA_URL` (padrão `http://localhost:8080`), `NFIA_PROVEDOR_VISAO` (`demo`), `NFIA_REGIME_PADRAO` (`lucro_real`), `NFIA_CBS_2027` (10.4), `NFIA_IBS_UF_2027` (0.05), `NFIA_IBS_MUN_2027` (0.05), `NFIA_CORS` (`http://localhost:3000`), `NFIA_OLLAMA_URL` (`http://localhost:11434`), `NFIA_OLLAMA_MODELO` (`qwen2.5vl:7b`), `NFIA_INDICE_NCM` (`data/ncm_indice.json`).
+`NFIA_DB_PATH`, `NFIA_CALCULADORA_URL` (padrão `http://localhost:8080`), `NFIA_PROVEDOR_VISAO` (`demo`), `NFIA_REGIME_PADRAO` (`lucro_real`), `NFIA_CBS_2027` (10.4), `NFIA_IBS_UF_2027` (0.05), `NFIA_IBS_MUN_2027` (0.05), `NFIA_CORS` (`http://localhost:3000`), `NFIA_OLLAMA_URL` (`http://localhost:11434`), `NFIA_OLLAMA_MODELO` (`qwen2.5vl:7b`), `NFIA_INDICE_NCM` (`data/ncm_indice.json`), `NFIA_EXEMPLOS` (`exemplos/publicos`).
