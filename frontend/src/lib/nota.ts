@@ -65,7 +65,7 @@ export function porCategoria(itens: ItemVista[]) {
 export const ORIGEM: Record<string, string> = { foto: "foto do cupom", xml: "XML", qr: "link do QR" };
 
 export function tipoNota(r: NotaResultado) {
-  return r.nota.modelo === "55" ? "NF-e" : "NFC-e";
+  return r.nota.modelo === "55" ? "NF-e" : r.nota.modelo === "nfse" ? "NFS-e" : "NFC-e";
 }
 
 /** "14/12/2026, 18:42 · NFC-e 004512 · cartão de débito" */

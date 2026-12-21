@@ -61,7 +61,11 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
           </h1>
           <p>
             Cada item ganhou categoria e classificação fiscal.{" "}
-            {porIa ? "Os códigos marcados como estimativa são sugestões da IA." : "Os códigos vieram da própria nota."}
+            {porIa
+              ? "Os códigos marcados como estimativa são sugestões da IA."
+              : itens.every((i) => i.fonte === "nota" || i.fonte === "tabela")
+                ? "Os códigos vieram da própria nota."
+                : "Os códigos vieram da nota ou de regras fixas, sem IA."}
           </p>
         </div>
         <Link className="btn btn-ghost" href="/ler">
@@ -92,7 +96,11 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
         <div className="card">
           <div className="card-t">
             <h2>Itens</h2>
-            {porIa ? <span className="chip est">classificação por IA, estimativa</span> : <span className="chip ok">NCM da própria nota</span>}
+            {porIa ? (
+              <span className="chip est">classificação por IA, estimativa</span>
+            ) : itens.every((i) => i.fonte === "nota" || i.fonte === "tabela") ? (
+              <span className="chip ok">NCM da própria nota</span>
+            ) : null}
           </div>
           <table className="tbl">
             <thead>

@@ -88,7 +88,7 @@ export interface Emitente {
 
 export interface Nota {
   origem: Origem;
-  modelo?: "55" | "65" | null;
+  modelo?: "55" | "65" | "nfse" | null;
   chave?: string | null;
   uf?: string | null;
   numero?: string | null;
