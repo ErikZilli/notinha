@@ -6,6 +6,7 @@ from app.main import create_app
 from tests.fakes import CalcFalsa
 
 SENHA = "senha-forte-1"
+FOTO = {"arquivo": ("cupom.png", b"\x89PNG\r\n\x1a\n", "image/png")}
 
 
 @pytest.fixture
@@ -30,7 +31,7 @@ def _demo(client) -> str:
 
 def test_get_conta(client):
     t = _cadastrar(client)
-    client.post("/notas/exemplo", headers=_auth(t))
+    client.post("/notas/foto", files=FOTO, headers=_auth(t))
     corpo = client.get("/conta", headers=_auth(t)).json()
     assert corpo["nome"] == "Ana" and corpo["email"] == "ana@exemplo.com" and corpo["demo"] is False
     assert corpo["total_notas"] == 1
@@ -115,8 +116,8 @@ def test_apagar_conta_leva_notas_e_sessoes(client, tmp_path):
 
     t = _cadastrar(client)
     outro = _cadastrar(client, email="bia@exemplo.com", nome="Bia")
-    client.post("/notas/exemplo", headers=_auth(t))
-    client.post("/notas/exemplo", headers=_auth(outro))
+    client.post("/notas/foto", files=FOTO, headers=_auth(t))
+    client.post("/notas/foto", files=FOTO, headers=_auth(outro))
     assert client.request("DELETE", "/conta", json={"senha": "errada123"}, headers=_auth(t)).status_code == 401
     assert client.request("DELETE", "/conta", json={"senha": SENHA}, headers=_auth(t)).status_code == 204
     assert client.get("/conta", headers=_auth(t)).status_code == 401
@@ -151,7 +152,7 @@ def test_sair_da_demo_nao_derruba_outros_visitantes(client):
 
 def test_apagar_nota(client):
     t, outro = _cadastrar(client), _cadastrar(client, email="bia@exemplo.com", nome="Bia")
-    id_ = client.post("/notas/exemplo", headers=_auth(t)).json()["id"]
+    id_ = client.post("/notas/foto", files=FOTO, headers=_auth(t)).json()["id"]
     assert client.delete(f"/notas/{id_}", headers=_auth(outro)).status_code == 404
     assert client.delete(f"/notas/{id_}", headers=_auth(t)).status_code == 204
     assert client.get(f"/notas/{id_}", headers=_auth(t)).status_code == 404
@@ -174,3 +175,11 @@ def test_busca_por_loja_e_item_sem_acento(client):
     assert int(client.get("/notas", params={"busca": loja.upper()[:6]}, headers=_auth(t)).headers["X-Total-Count"]) >= 1
     assert client.get("/notas", params={"busca": "xyz-nada"}, headers=_auth(t)).json() == []
     assert client.get("/notas", params={"busca": "100%_"}, headers=_auth(t)).json() == []  # curinga do LIKE escapado
+
+
+@pytest.mark.parametrize("metodo", ["PATCH", "PUT", "DELETE"])
+def test_cors_libera_metodos_novos(client, metodo):
+    r = client.options("/conta", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": metodo,
+                                          "Access-Control-Request-Headers": "authorization,content-type"})
+    assert r.status_code == 200
+    assert metodo in r.headers["access-control-allow-methods"]

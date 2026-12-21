@@ -160,12 +160,13 @@ def test_calculadora_fora_ainda_salva(tmp_path, fixture_bytes):
     assert any("indisponível" in a for a in resp.json()["impostos"]["avisos"])
 
 
-def test_exemplo_grava_para_usuario_comum(client):
+def test_exemplo_nunca_grava(client):
+    # o front chama na primeira visita (animação): não pode sujar a conta nova
     resp = client.post("/notas/exemplo")
     assert resp.status_code == 200
-    assert resp.json()["id"] is not None
+    assert resp.json()["id"] is None
     assert resp.json()["ficticia"] is True
-    assert len(client.get("/notas").json()) == 1
+    assert client.get("/notas").json() == []
 
 
 def test_exemplo_na_demo_nao_grava(tmp_path):
@@ -182,7 +183,7 @@ def test_exemplo_na_demo_nao_grava(tmp_path):
 
 def test_listar_paginado_com_total(client):
     for _ in range(3):
-        client.post("/notas/exemplo")
+        client.post("/notas/foto", files={"arquivo": ("c.png", b"\x89PNG\r\n\x1a\n", "image/png")})
     resp = client.get("/notas?limite=2&offset=0")
     assert len(resp.json()) == 2
     assert resp.headers["x-total-count"] == "3"
