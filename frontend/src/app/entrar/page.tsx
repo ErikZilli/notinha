@@ -63,7 +63,7 @@ export default function Entrar() {
           <li className="it">
             <CatIcon categoria="alimentos" />
             <div style={{ minWidth: 0 }}>
-              <div className="it-n">Arroz branco tipo 1, 5 kg</div>
+              <div className="it-n">Arroz branco tipo 1 (5 kg)</div>
               <div className="it-m">1 un. · Alimentos<span className="tg zero">cesta básica</span></div>
             </div>
             <div className="it-v">R$ 27,90<small>&nbsp;</small></div>
@@ -71,7 +71,7 @@ export default function Entrar() {
           <li className="it">
             <CatIcon categoria="bebidas" />
             <div style={{ minWidth: 0 }}>
-              <div className="it-n">Refrigerante de cola, 2 L</div>
+              <div className="it-n">Refrigerante de cola (2 L)</div>
               <div className="it-m">2 un. · Bebidas<span className="tg is">Imposto Seletivo</span></div>
             </div>
             <div className="it-v">R$ 21,98<small>2 x 10,99</small></div>
@@ -79,7 +79,7 @@ export default function Entrar() {
           <li className="it">
             <CatIcon categoria="limpeza" />
             <div style={{ minWidth: 0 }}>
-              <div className="it-n">Sabão em pó, 1,6 kg</div>
+              <div className="it-n">Sabão em pó (1,6 kg)</div>
               <div className="it-m">1 un. · Limpeza</div>
             </div>
             <div className="it-v">R$ 22,90<small>&nbsp;</small></div>

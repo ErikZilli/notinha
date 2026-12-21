@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CatIcon, Icon } from "@/components/Icons";
 import { api, ApiError, type Gastos } from "@/lib/api";
-import { CATEGORIAS, brl, mesCurto, mesesNoTexto, nomeMes, num, partesData, pct, toNum } from "@/lib/format";
+import { CATEGORIAS, brl, mesCurto, mesesNoTexto, nomeMes, nomeProduto, num, partesData, pct, toNum } from "@/lib/format";
 import { useSessao } from "@/lib/sessao";
 
 export default function MeusGastos() {
@@ -352,7 +352,7 @@ function Precos({ g }: { g: Gastos }) {
           <div className="pv-r" key={pr.produto}>
             <CatIcon categoria={pr.categoria} />
             <div style={{ minWidth: 0 }}>
-              <b>{pr.produto}</b>
+              <b>{nomeProduto(pr.produto)}</b>
               <small>
                 {m(pr.historico[0].mes)} {brl(p[0])} → {m(pr.historico[ult].mes)} {brl(p[ult])}
               </small>

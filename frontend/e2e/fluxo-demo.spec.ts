@@ -19,7 +19,7 @@ test("demo: entra sem cadastro, lê a nota de exemplo, vê resultado e gastos", 
 
   await expect(page).toHaveURL(/\/resultado$/);
   await expect(page.getByRole("heading", { name: "8 itens, 3 categorias" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: /Arroz branco tipo 1, 5 kg/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Arroz branco tipo 1 \(5 kg\)/ })).toBeVisible();
   await expect(page.getByTestId("imposto-hoje")).toHaveText("R$ 8,48");
   await expect(page.getByTestId("imposto-2027")).toHaveText("R$ 9,63");
 

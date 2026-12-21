@@ -1,5 +1,5 @@
 import type { Categoria, ImpostoItem, NotaResultado, Tratamento2027 } from "@/lib/api/types";
-import { CATEGORIAS, fmtData, partesData, toNum } from "@/lib/format";
+import { CATEGORIAS, fmtData, nomeProduto, partesData, toNum } from "@/lib/format";
 
 /** Item pronto para as telas: junta Item e ImpostoItem pelo campo `numero`. */
 export interface ItemVista {
@@ -32,7 +32,7 @@ export function itensDaNota(r: NotaResultado): ItemVista[] {
       numero: it.numero,
       codigo: it.codigo ?? String(it.numero).padStart(3, "0"),
       descricaoCupom: it.descricao,
-      nome: it.nome?.trim() || it.descricao,
+      nome: nomeProduto(it.nome?.trim() || it.descricao),
       categoria: it.categoria ?? "outros",
       qtd,
       unidade: it.unidade || "UN",

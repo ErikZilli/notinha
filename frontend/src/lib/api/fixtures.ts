@@ -20,14 +20,14 @@ interface ItemFixture {
 }
 
 const ITENS: ItemFixture[] = [
-  { cod: "001", cupom: "ARROZ BRANCO T1 5KG", nome: "Arroz branco tipo 1, 5 kg", q: 1, un: 27.9, cat: "alimentos", ncm: "10063021", cct: "200003", conf: 0.98, trat: "zero", motivo: "Arroz: cesta básica nacional, redução de 100%" },
-  { cod: "002", cupom: "FEIJAO CARIOCA 1KG", nome: "Feijão carioca, 1 kg", q: 2, un: 8.49, cat: "alimentos", ncm: "07133319", cct: "200003", conf: 0.97, trat: "zero", motivo: "Feijão: cesta básica nacional, redução de 100%" },
-  { cod: "003", cupom: "REFRIG COLA PET 2L", nome: "Refrigerante de cola, 2 L", q: 2, un: 10.99, cat: "bebidas", ncm: "22021000", cct: "000001", conf: 0.96, trat: "seletivo", motivo: "Bebida açucarada: alíquota cheia, sujeita ao Imposto Seletivo" },
-  { cod: "004", cupom: "BISC RECHEADO CHOC 130G", nome: "Biscoito recheado, 130 g", q: 3, un: 3.49, cat: "alimentos", ncm: "19053100", cct: "000001", conf: 0.91, trat: "padrao", motivo: "Biscoito doce: alíquota padrão" },
-  { cod: "005", cupom: "CHOCOLATE AO LEITE 90G", nome: "Chocolate ao leite, 90 g", q: 2, un: 6.99, cat: "alimentos", ncm: "18063210", cct: "000001", conf: 0.93, trat: "padrao", motivo: "Chocolate: alíquota padrão" },
-  { cod: "006", cupom: "SABAO EM PO 1,6KG", nome: "Sabão em pó, 1,6 kg", q: 1, un: 22.9, cat: "limpeza", ncm: "34025000", cct: "000001", conf: 0.88, trat: "padrao", motivo: "Produto de limpeza: alíquota padrão" },
-  { cod: "007", cupom: "AMACIANTE ROUPAS 2L", nome: "Amaciante de roupas, 2 L", q: 1, un: 16.9, cat: "limpeza", ncm: "38099190", cct: "000001", conf: 0.84, trat: "padrao", motivo: "Produto de limpeza: alíquota padrão" },
-  { cod: "008", cupom: "ESPONJA LOUCA C/3", nome: "Esponja de louça, 3 un.", q: 1, un: 5.49, cat: "limpeza", ncm: "39249000", cct: "000001", conf: 0.72, trat: "padrao", motivo: "Utensílio doméstico: alíquota padrão" },
+  { cod: "001", cupom: "ARROZ BRANCO T1 5KG", nome: "Arroz branco tipo 1 (5 kg)", q: 1, un: 27.9, cat: "alimentos", ncm: "10063021", cct: "200003", conf: 0.98, trat: "zero", motivo: "Arroz: cesta básica nacional, redução de 100%" },
+  { cod: "002", cupom: "FEIJAO CARIOCA 1KG", nome: "Feijão carioca (1 kg)", q: 2, un: 8.49, cat: "alimentos", ncm: "07133319", cct: "200003", conf: 0.97, trat: "zero", motivo: "Feijão: cesta básica nacional, redução de 100%" },
+  { cod: "003", cupom: "REFRIG COLA PET 2L", nome: "Refrigerante de cola (2 L)", q: 2, un: 10.99, cat: "bebidas", ncm: "22021000", cct: "000001", conf: 0.96, trat: "seletivo", motivo: "Bebida açucarada: alíquota cheia, sujeita ao Imposto Seletivo" },
+  { cod: "004", cupom: "BISC RECHEADO CHOC 130G", nome: "Biscoito recheado (130 g)", q: 3, un: 3.49, cat: "alimentos", ncm: "19053100", cct: "000001", conf: 0.91, trat: "padrao", motivo: "Biscoito doce: alíquota padrão" },
+  { cod: "005", cupom: "CHOCOLATE AO LEITE 90G", nome: "Chocolate ao leite (90 g)", q: 2, un: 6.99, cat: "alimentos", ncm: "18063210", cct: "000001", conf: 0.93, trat: "padrao", motivo: "Chocolate: alíquota padrão" },
+  { cod: "006", cupom: "SABAO EM PO 1,6KG", nome: "Sabão em pó (1,6 kg)", q: 1, un: 22.9, cat: "limpeza", ncm: "34025000", cct: "000001", conf: 0.88, trat: "padrao", motivo: "Produto de limpeza: alíquota padrão" },
+  { cod: "007", cupom: "AMACIANTE ROUPAS 2L", nome: "Amaciante de roupas (2 L)", q: 1, un: 16.9, cat: "limpeza", ncm: "38099190", cct: "000001", conf: 0.84, trat: "padrao", motivo: "Produto de limpeza: alíquota padrão" },
+  { cod: "008", cupom: "ESPONJA LOUCA C/3", nome: "Esponja de louça (3 un.)", q: 1, un: 5.49, cat: "limpeza", ncm: "39249000", cct: "000001", conf: 0.72, trat: "padrao", motivo: "Utensílio doméstico: alíquota padrão" },
 ];
 
 export const ALIQUOTA: Record<Regime, number> = { lucro_real: 9.25, lucro_presumido: 3.65 };
@@ -156,10 +156,10 @@ export const GASTOS_DEMO: Gastos = {
     { categoria: "outros", total: "79.40", variacao_pct: "9.6" },
   ],
   precos: [
-    { produto: "Arroz branco tipo 1, 5 kg", categoria: "alimentos", historico: hist([24.9, 25.9, 26.49, 27.9]) },
-    { produto: "Refrigerante de cola, 2 L", categoria: "bebidas", historico: hist([9.49, 9.99, 10.49, 10.99]) },
-    { produto: "Feijão carioca, 1 kg", categoria: "alimentos", historico: hist([9.29, 8.99, 8.79, 8.49]) },
-    { produto: "Sabão em pó, 1,6 kg", categoria: "limpeza", historico: hist([22.9, 23.9, 22.9, 22.9]) },
+    { produto: "Arroz branco tipo 1 (5 kg)", categoria: "alimentos", historico: hist([24.9, 25.9, 26.49, 27.9]) },
+    { produto: "Refrigerante de cola (2 L)", categoria: "bebidas", historico: hist([9.49, 9.99, 10.49, 10.99]) },
+    { produto: "Feijão carioca (1 kg)", categoria: "alimentos", historico: hist([9.29, 8.99, 8.79, 8.49]) },
+    { produto: "Sabão em pó (1,6 kg)", categoria: "limpeza", historico: hist([22.9, 23.9, 22.9, 22.9]) },
   ],
   ultimas_notas: NOTAS_DEMO,
   dica: {

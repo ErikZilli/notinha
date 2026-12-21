@@ -60,3 +60,11 @@ export const CATEGORIAS: Record<Categoria, { nome: string; cor: string; icone: s
 export function mesesNoTexto(texto: string): string {
   return texto.replace(/\b(\d{4})-(0[1-9]|1[0-2])\b(?!-\d)/g, (_, a: string, m: string) => `${mesCurto(Number(m))}/${a}`);
 }
+
+/**
+ * Embalagem entre parênteses: "Arroz branco tipo 1, 5 kg" vira "Arroz branco tipo 1 (5 kg)",
+ * para não ler como 1,5 kg. Nomes já no padrão ficam como estão.
+ */
+export function nomeProduto(nome: string): string {
+  return nome.trim().replace(/,\s*(\d+(?:[.,]\d+)?\s*(?:kg|g|mg|l|ml|un\.?|unid\.?|m|cm|pç|pc)\.?)\s*$/i, " ($1)");
+}
