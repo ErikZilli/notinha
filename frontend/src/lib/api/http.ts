@@ -1,6 +1,6 @@
 /** Implementação real do contrato: chama o FastAPI do backend. */
 import { gastosDeResumos } from "./resumo";
-import { ApiError, type Gastos, type NotaResumo, type NotinhaApi, type Regime } from "./types";
+import { ApiError, type Gastos, type NotaResultado, type NotaResumo, type NotinhaApi, type Regime } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -50,9 +50,21 @@ export const httpApi: NotinhaApi = {
   lerQr: (token, url, regime) => chamar("/notas/qr", { method: "POST", body: json({ url, regime }), token }),
   lerChave: (token, chave, regime) => chamar("/notas/chave", { method: "POST", body: json({ chave, regime }), token }),
   lerExemplo: (token, regime) => chamar(`/notas/exemplo${qs(regime)}`, { method: "POST", token }),
-  listarNotas: (token) => chamar("/notas", { token }),
+  listarNotas: (token, busca) => chamar(`/notas${busca?.trim() ? `?busca=${encodeURIComponent(busca.trim())}` : ""}`, { token }),
+  excluirNota: (token, id) => chamar(`/notas/${encodeURIComponent(String(id))}`, { method: "DELETE", token }),
   obterNota: (token, id, regime?: Regime) =>
     chamar(`/notas/${encodeURIComponent(String(id))}${qs(regime)}`, { token }),
+
+  obterConta: (token) => chamar("/conta", { token }),
+  atualizarConta: (token, dados) => chamar("/conta", { method: "PATCH", body: json(dados), token }),
+  trocarSenha: (token, dados) => chamar("/conta/senha", { method: "PUT", body: json(dados), token }),
+  excluirConta: (token, senha) => chamar("/conta", { method: "DELETE", body: json({ senha }), token }),
+
+  listarExemplos: (token) => chamar("/exemplos", { token }),
+  async lerExemploPublico(token, id, regime) {
+    const r = await chamar<NotaResultado>(`/exemplos/${encodeURIComponent(id)}/ler${qs(regime)}`, { method: "POST", token });
+    return { ...r, exemplo_publico: id };
+  },
 
   async gastos(token, mes) {
     try {

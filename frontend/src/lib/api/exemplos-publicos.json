@@ -1,0 +1,143 @@
+[
+ {
+  "id": "nfe-sp-alimentos",
+  "titulo": "Alimentos naturais para revenda",
+  "fonte": "akretion/nfelib, amostras de NF-e 4.0 (MIT)",
+  "fonte_url": "https://github.com/akretion/nfelib/blob/master/nfelib/nfe/samples/v4_0/leiauteNFe/35180834128745000152550010000474281920007498-nfe.xml",
+  "destaque": "Quinoa, granola, grãos e matcha: mostra a diferença entre cesta básica e alíquota padrão em 2027.",
+  "tipo": "NF-e",
+  "emitente": "Alimentos Ltda.",
+  "uf": "SP",
+  "cnpj": "34128745000152",
+  "data_emissao": "2018-08-07T09:19:15-03:00",
+  "chave": "35180834128745000152550010000474281920007498",
+  "numero": "47428",
+  "serie": "1",
+  "homologacao": false,
+  "total": "347.28",
+  "qtd_itens": 6,
+  "itens": [
+   {
+    "descricao": "QUINOA 100G (2X50G)",
+    "ncm": "10085090",
+    "cfop": "6101",
+    "quantidade": "6",
+    "unidade": "UN",
+    "valor_unitario": "7.16",
+    "valor_total": "42.93"
+   },
+   {
+    "descricao": "QUINOA VEGETAIS 100G (2X50G)",
+    "ncm": "10085090",
+    "cfop": "6101",
+    "quantidade": "12",
+    "unidade": "UN",
+    "valor_unitario": "7.16",
+    "valor_total": "85.86"
+   },
+   {
+    "descricao": "QUINOA PICANTE 100G (2X50G)",
+    "ncm": "10085090",
+    "cfop": "6101",
+    "quantidade": "6",
+    "unidade": "UN",
+    "valor_unitario": "7.16",
+    "valor_total": "42.93"
+   },
+   {
+    "descricao": "GRANOLA TRADICIONAL 250G",
+    "ncm": "19041000",
+    "cfop": "6101",
+    "quantidade": "12",
+    "unidade": "UN",
+    "valor_unitario": "4.66",
+    "valor_total": "55.90"
+   },
+   {
+    "descricao": "8 GRAOS FUNGHI SECCHI C/ TOMATE SECO 250G",
+    "ncm": "10062020",
+    "cfop": "6101",
+    "quantidade": "6",
+    "unidade": "UN",
+    "valor_unitario": "5.71",
+    "valor_total": "34.27"
+   },
+   {
+    "descricao": "MATCHA FRUIT CRANBERRY 6G (#)",
+    "ncm": "09021000",
+    "cfop": "6101",
+    "quantidade": "12",
+    "unidade": "UN",
+    "valor_unitario": "2.73",
+    "valor_total": "32.75"
+   }
+  ]
+ },
+ {
+  "id": "nfe-sc-exportacao",
+  "titulo": "Exportação de fornos industriais",
+  "fonte": "akretion/nfelib, amostras de NF-e 4.0 (MIT)",
+  "fonte_url": "https://github.com/akretion/nfelib/blob/master/nfelib/nfe/samples/v4_0/leiauteNFe/42220575277525000178550030000292481295366801-procNFe.xml",
+  "destaque": "Venda para o exterior: exportação é imune, então não há CBS nem IBS na saída.",
+  "tipo": "NF-e",
+  "emitente": "FORNOS LTDA",
+  "uf": "SC",
+  "cnpj": "75277525000178",
+  "data_emissao": "2022-05-27T08:52:04-03:00",
+  "chave": "42220575277525000178550030000292481295366801",
+  "numero": "29248",
+  "serie": "3",
+  "homologacao": false,
+  "total": "64237.04",
+  "qtd_itens": 2,
+  "itens": [
+   {
+    "descricao": "[TB2001210] FORNO LINHA INDUSTRIAL MODELO TB2001210",
+    "ncm": "85141900",
+    "cfop": "7101",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_unitario": "23942.13",
+    "valor_total": "23942.13"
+   },
+   {
+    "descricao": "[TB3001207] FORNO LINHA INDSUTRIAL MODELO TB3001207",
+    "ncm": "85141900",
+    "cfop": "7101",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_unitario": "32697.89",
+    "valor_total": "32697.89"
+   }
+  ]
+ },
+ {
+  "id": "nfe-am-2027",
+  "titulo": "NF-e de 2027 com IBS e CBS destacados",
+  "fonte": "Hercules-NET/ZeusFiscal, base da NT 2025.002 (LGPL-2.1)",
+  "fonte_url": "https://github.com/Hercules-NET/ZeusFiscal/blob/master/NFe.Utils.Testes/NT2025002.Base.xml",
+  "destaque": "Nota de homologação já no leiaute da reforma: CBS de R$ 9,00 e IBS de R$ 0,10 sobre R$ 100.",
+  "tipo": "NF-e",
+  "emitente": "EMITENTE FICTICIO",
+  "uf": "AM",
+  "cnpj": "12345678000195",
+  "data_emissao": "2027-04-05T10:30:00-04:00",
+  "chave": null,
+  "numero": "1",
+  "serie": "1",
+  "homologacao": true,
+  "total": "100.00",
+  "qtd_itens": 1,
+  "itens": [
+   {
+    "descricao": "PRODUTO DE TESTE",
+    "ncm": "85171300",
+    "cfop": "5102",
+    "quantidade": "1",
+    "unidade": "UN",
+    "valor_unitario": "100.00",
+    "valor_total": "100.00"
+   }
+  ]
+ }
+]

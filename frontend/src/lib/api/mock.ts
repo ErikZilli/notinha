@@ -6,7 +6,8 @@
 import { r2 } from "@/lib/format";
 import { decodificar } from "@/lib/chave";
 import { CHAVE_GIRASSOL, EMPRESAS, EXEMPLO_ID, GASTOS_DEMO, NOTAS_DEMO, acumular, notaExemplo } from "./fixtures";
-import { ApiError, type Gastos, type NotaResultado, type NotaResumo, type NotinhaApi, type Regime, type Sessao, type Usuario } from "./types";
+import { lerExemploMock, listaExemplos } from "./mock-exemplos";
+import { ApiError, type Conta, type Gastos, type NotaResultado, type NotaResumo, type NotinhaApi, type Regime, type Sessao, type Usuario } from "./types";
 
 const DB_KEY = "notinha.mock.db";
 const DEMO: Usuario = { id: "demo", nome: "Visitante", email: "demo@notinha.app", demo: true };
@@ -15,6 +16,7 @@ interface ContaMock {
   usuario: Usuario;
   senhaHash: string;
   notas: string[];
+  criado_em?: string;
 }
 interface DbMock {
   contas: Record<string, ContaMock>;
@@ -52,6 +54,14 @@ function quem(token: string): { usuario: Usuario; conta?: ContaMock; db: DbMock 
   const conta = email ? db.contas[email] : undefined;
   if (!conta) throw new ApiError(401, "Sessão expirada. Entre de novo.");
   return { usuario: conta.usuario, conta, db };
+}
+
+const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+function exigirEscritaConta(token: string) {
+  const q = quem(token);
+  if (q.usuario.demo || !q.conta) throw new ApiError(403, "A conta de demonstração não pode ser alterada.");
+  return { ...q, conta: q.conta };
 }
 
 function exigirEscrita(token: string) {
@@ -118,7 +128,7 @@ export const mockApi: NotinhaApi = {
     const db = lerDb();
     if (db.contas[e]) throw new ApiError(409, "Já existe uma conta com esse e-mail.");
     const usuario: Usuario = { id: crypto.randomUUID(), nome: nome.trim(), email: e, demo: false };
-    db.contas[e] = { usuario, senhaHash: await hash(senha), notas: [] };
+    db.contas[e] = { usuario, senhaHash: await hash(senha), notas: [], criado_em: new Date().toISOString() };
     const token = novoToken(db, e);
     gravarDb(db);
     return { token, usuario };
@@ -208,11 +218,27 @@ export const mockApi: NotinhaApi = {
     return { ...notaExemplo(EXEMPLO_ID, regime), id: null };
   },
 
-  async listarNotas(token) {
+  async listarNotas(token, busca) {
     await espera(150);
     const { usuario, conta } = quem(token);
-    if (usuario.demo) return NOTAS_DEMO;
-    return (conta?.notas ?? []).map((id) => resumo(notaExemplo(id)));
+    const todas = usuario.demo ? NOTAS_DEMO : (conta?.notas ?? []).map((id) => resumo(notaExemplo(id)));
+    const termo = normalizar(busca ?? "");
+    if (!termo) return todas;
+    return todas.filter((n) => {
+      if (normalizar(n.loja).includes(termo)) return true;
+      // as notas do mock são todas o cupom de exemplo: busca também nos itens dele
+      const itens = n.id === EXEMPLO_ID || !usuario.demo ? notaExemplo(String(n.id)).nota.itens : [];
+      return itens.some((i) => normalizar(`${i.nome ?? ""} ${i.descricao}`).includes(termo));
+    });
+  },
+
+  async excluirNota(token, id) {
+    await espera(150);
+    const { conta, db } = exigirEscrita(token);
+    const antes = conta!.notas.length;
+    conta!.notas = conta!.notas.filter((n) => n !== String(id));
+    if (conta!.notas.length === antes) throw new ApiError(404, "Nota não encontrada.");
+    gravarDb(db);
   },
 
   async obterNota(token, idBruto, regime: Regime = "lucro_real") {
@@ -228,5 +254,72 @@ export const mockApi: NotinhaApi = {
     await espera(200);
     const { usuario, conta } = quem(token);
     return usuario.demo ? GASTOS_DEMO : gastosDaConta(conta?.notas ?? []);
+  },
+
+  async obterConta(token): Promise<Conta> {
+    await espera(150);
+    const { usuario, conta } = quem(token);
+    if (usuario.demo) return { ...usuario, criado_em: "2026-12-01T00:00:00-03:00", total_notas: NOTAS_DEMO.length };
+    return { ...usuario, criado_em: conta?.criado_em ?? new Date().toISOString(), total_notas: conta?.notas.length ?? 0 };
+  },
+
+  async atualizarConta(token, { nome, email, senha_atual }) {
+    await espera();
+    const { conta, db } = exigirEscritaConta(token);
+    const novoEmail = email?.trim().toLowerCase();
+    const emailAntigo = conta.usuario.email;
+    if (nome !== undefined) {
+      if (!nome.trim()) throw new ApiError(422, "O nome não pode ficar vazio.");
+      conta.usuario.nome = nome.trim();
+    }
+    if (novoEmail && novoEmail !== emailAntigo) {
+      if (!novoEmail.includes("@")) throw new ApiError(422, "Informe um e-mail válido.");
+      if (!senha_atual) throw new ApiError(422, "Para trocar o e-mail, confirme a senha atual.");
+      if ((await hash(senha_atual)) !== conta.senhaHash) throw new ApiError(401, "A senha atual não confere.");
+      if (db.contas[novoEmail]) throw new ApiError(409, "Já existe uma conta com esse e-mail.");
+      conta.usuario.email = novoEmail;
+      delete db.contas[emailAntigo];
+      db.contas[novoEmail] = conta;
+      for (const [t, e] of Object.entries(db.tokens)) if (e === emailAntigo) db.tokens[t] = novoEmail;
+    }
+    gravarDb(db);
+    return conta.usuario;
+  },
+
+  async trocarSenha(token, { senha_atual, senha_nova }) {
+    await espera();
+    const { conta, db } = exigirEscritaConta(token);
+    if ((await hash(senha_atual)) !== conta.senhaHash) throw new ApiError(401, "A senha atual não confere.");
+    if (senha_nova.length < 8) throw new ApiError(422, "A senha nova precisa ter pelo menos 8 caracteres.");
+    conta.senhaHash = await hash(senha_nova);
+    // como no backend: todas as sessões antigas (inclusive esta) param de valer
+    for (const [t, e] of Object.entries(db.tokens)) if (e === conta.usuario.email) delete db.tokens[t];
+    const novo = novoToken(db, conta.usuario.email);
+    gravarDb(db);
+    return { token: novo, usuario: conta.usuario };
+  },
+
+  async excluirConta(token, senha) {
+    await espera();
+    const { conta, db } = exigirEscritaConta(token);
+    if ((await hash(senha)) !== conta.senhaHash) throw new ApiError(401, "A senha não confere.");
+    const email = conta.usuario.email;
+    delete db.contas[email];
+    for (const [t, e] of Object.entries(db.tokens)) if (e === email) delete db.tokens[t];
+    gravarDb(db);
+  },
+
+  async listarExemplos(token) {
+    await espera(150);
+    quem(token);
+    return listaExemplos();
+  },
+
+  async lerExemploPublico(token, id, regime) {
+    await espera(500);
+    quem(token);
+    const r = lerExemploMock(id, regime);
+    if (!r) throw new ApiError(404, "Exemplo não encontrado.");
+    return r;
   },
 };

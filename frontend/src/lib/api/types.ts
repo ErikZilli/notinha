@@ -15,6 +15,27 @@ export interface Usuario {
   demo: boolean;
 }
 
+export interface Conta extends Usuario {
+  criado_em: string;
+  total_notas: number;
+}
+
+export type TipoDocumento = "NF-e" | "NFC-e" | "NFS-e";
+
+/** Nota real de fonte pública (GET /exemplos). */
+export interface ExemploPublico {
+  id: string;
+  tipo: TipoDocumento;
+  titulo: string;
+  emitente: string;
+  uf?: string | null;
+  fonte: string;
+  fonte_url?: string | null;
+  destaque: string;
+  qtd_itens?: number | null;
+  total?: Decimal | null;
+}
+
 export interface Sessao {
   token: string;
   usuario: Usuario;
@@ -143,6 +164,8 @@ export interface NotaResultado {
   nota: Nota;
   impostos: ComparacaoImpostos | null;
   chave_info?: ChaveInfo | null;
+  /** só no navegador: slug do exemplo público que gerou a nota, para recalcular o regime */
+  exemplo_publico?: string;
 }
 
 export interface NotaResumo {
@@ -198,8 +221,19 @@ export interface NotinhaApi {
   /** completa (status "processada") se for NFC-e do RS; senão "parcial": id null, itens [] e chave_info */
   lerChave(token: string, chave: string, regime?: Regime): Promise<NotaResultado>;
   lerExemplo(token: string, regime?: Regime): Promise<NotaResultado>;
-  listarNotas(token: string): Promise<NotaResumo[]>;
+  listarNotas(token: string, busca?: string): Promise<NotaResumo[]>;
+  excluirNota(token: string, id: Id): Promise<void>;
   obterNota(token: string, id: Id, regime?: Regime): Promise<NotaResultado>;
 
   gastos(token: string, mes?: string): Promise<Gastos>;
+
+  obterConta(token: string): Promise<Conta>;
+  /** trocar o e-mail exige senha_atual */
+  atualizarConta(token: string, dados: { nome?: string; email?: string; senha_atual?: string }): Promise<Usuario>;
+  /** devolve sessão nova: todas as antigas param de valer */
+  trocarSenha(token: string, dados: { senha_atual: string; senha_nova: string }): Promise<Sessao>;
+  excluirConta(token: string, senha: string): Promise<void>;
+
+  listarExemplos(token: string): Promise<ExemploPublico[]>;
+  lerExemploPublico(token: string, id: string, regime?: Regime): Promise<NotaResultado>;
 }
