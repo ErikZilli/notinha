@@ -31,6 +31,13 @@ CREATE TABLE IF NOT EXISTS notas (
     chave TEXT,
     dados TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS regras_usuario (
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    chave TEXT NOT NULL,
+    dados TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    PRIMARY KEY (usuario_id, chave)
+);
 CREATE TABLE IF NOT EXISTS cache_cnpj (
     cnpj TEXT PRIMARY KEY,
     dados TEXT NOT NULL,
@@ -128,6 +135,7 @@ class Banco:
         """Apaga a conta, as notas e as sessões dela."""
         with closing(self._conectar()) as con, con:
             con.execute("DELETE FROM notas WHERE usuario_id = ?", (id_,))
+            con.execute("DELETE FROM regras_usuario WHERE usuario_id = ?", (id_,))
             con.execute("DELETE FROM sessoes WHERE usuario_id = ?", (id_,))
             con.execute("DELETE FROM usuarios WHERE id = ?", (id_,))
 
@@ -187,6 +195,30 @@ class Banco:
                 (usuario_id, inicio.astimezone(timezone.utc).isoformat(), fim.astimezone(timezone.utc).isoformat()),
             ).fetchall()
         return [self._registro(r) for r in linhas]
+
+    def atualizar_nota(self, id_: int, usuario_id: int, registro: NotaProcessada) -> None:
+        dados = registro.model_copy(update={"id": None}).model_dump_json()
+        with closing(self._conectar()) as con, con:
+            con.execute("UPDATE notas SET dados = ?, busca = ? WHERE id = ? AND usuario_id = ?",
+                        (dados, _texto_busca(registro), id_, usuario_id))
+
+    # ---- regras aprendidas com as correções do usuário ----
+    def salvar_regra(self, usuario_id: int, chave: str, dados: dict[str, Any]) -> None:
+        with closing(self._conectar()) as con, con:
+            con.execute(
+                "INSERT INTO regras_usuario (usuario_id, chave, dados, criado_em) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (usuario_id, chave) DO UPDATE SET dados = excluded.dados, criado_em = excluded.criado_em",
+                (usuario_id, chave, json.dumps(dados, ensure_ascii=False), _agora().isoformat()),
+            )
+
+    def regras(self, usuario_id: int, chaves: list[str]) -> dict[str, dict[str, Any]]:
+        if not chaves:
+            return {}
+        marcas = ",".join("?" * len(chaves))  # só marcadores; valores vão como parâmetro
+        with closing(self._conectar()) as con:
+            linhas = con.execute(f"SELECT chave, dados FROM regras_usuario WHERE usuario_id = ? AND chave IN ({marcas})",
+                                 (usuario_id, *chaves)).fetchall()
+        return {k: json.loads(d) for k, d in linhas}
 
     def apagar_nota(self, id_: int, usuario_id: int) -> bool:
         with closing(self._conectar()) as con, con:

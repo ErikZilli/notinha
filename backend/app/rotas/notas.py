@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -8,14 +9,16 @@ from pydantic import BaseModel
 
 from app.auth import Usuario
 from app.contexto import ErroApi, ctx, usuario_atual, usuario_que_grava, validar_regime
+from app.calculadora.client import CalculadoraIndisponivel
 from app.impostos.motor import comparar, premissas_padrao
+from app.impostos.por_ncm import DATA_TABELAS, PADRAO, ClassificadorPorNcm, ncm_compativel
 from app.cnpj import consultar_cnpj
-from app.models import Emitente, Nota, NotaProcessada
+from app.models import Categoria, Classificacao, Emitente, Nota, NotaProcessada
 from app.parsers.chave import ChaveInvalida, decodificar_chave
 from app.parsers.nfce_qr import QrInvalido, parse_qr_nfce
 from app.parsers.nfe_xml import NotaInvalida
 from app.parsers.xml_nota import parse_xml_nota
-from app.servico import processar
+from app.servico import chave_regra, processar
 from app.svrs import ErroSefaz, buscar_nfce_svrs
 from app.visao.demo import ProvedorDemo
 
@@ -217,3 +220,56 @@ async def apagar_nota(request: Request, id_: int, usuario: Usuario = Depends(usu
     if not await run_in_threadpool(ctx(request).banco.apagar_nota, id_, usuario.id):
         raise ErroApi(404, "Nota não encontrada", f"Não existe nota com id {id_} na sua conta.")
     return Response(status_code=204)
+
+
+class PedidoCorrecao(BaseModel):
+    ncm: str | None = None
+    c_class_trib: str | None = None
+    categoria: Categoria | None = None
+    nome: str | None = None
+
+
+@router.patch("/{id_}/itens/{numero}", response_model=NotaProcessada)
+async def corrigir_item(
+    request: Request, id_: int, numero: int, pedido: PedidoCorrecao, usuario: Usuario = Depends(usuario_que_grava)
+) -> NotaProcessada:
+    """Correção manual de um item. Vale para esta nota e vira regra da conta para a mesma descrição."""
+    c = ctx(request)
+    if not any(v is not None for v in pedido.model_dump().values()):
+        raise ErroApi(422, "Nada para corrigir", "Informe ncm, c_class_trib, categoria ou nome.")
+    registro = await run_in_threadpool(c.banco.obter_nota, id_, usuario.id)
+    if registro is None:
+        raise ErroApi(404, "Nota não encontrada", f"Não existe nota com id {id_} na sua conta.")
+    item = next((i for i in registro.nota.itens if i.numero == numero), None)
+    if item is None:
+        raise ErroApi(404, "Item não encontrado", f"A nota não tem item {numero}.")
+    calc = c.calculadora
+    ncm = re.sub(r"\D", "", pedido.ncm) if pedido.ncm is not None else (item.classificacao.ncm if item.classificacao else item.ncm)
+    cct = pedido.c_class_trib
+    if pedido.ncm is not None or cct is not None:
+        if not ncm or len(ncm) != 8:
+            raise ErroApi(422, "NCM inválido", "O NCM tem 8 dígitos.")
+        try:
+            if hasattr(calc, "ncm_existe") and not await calc.ncm_existe(ncm, DATA_TABELAS):
+                raise ErroApi(422, "NCM inválido", f"O NCM {ncm} não existe na tabela oficial.")
+            if cct is None:
+                cct = (await ClassificadorPorNcm(calc).classificar(ncm, item.cfop)).c_class_trib if hasattr(calc, "par_valido") else PADRAO
+            elif not ncm_compativel(cct, ncm) or (hasattr(calc, "par_valido") and not await calc.par_valido(ncm, cct, DATA_TABELAS)):
+                raise ErroApi(422, "Classificação inválida", f"A cClassTrib {cct} não vale para o NCM {ncm} na tabela oficial.")
+        except CalculadoraIndisponivel as exc:
+            raise ErroApi(503, "Calculadora indisponível", "Não deu para conferir na tabela oficial agora.") from exc
+    if pedido.nome is not None:
+        item.nome = pedido.nome.strip()[:80] or item.nome
+    if pedido.categoria is not None:
+        item.categoria = pedido.categoria
+    if ncm and cct:
+        item.classificacao = Classificacao(ncm=ncm, c_class_trib=cct, cst_ibscbs=cct[:3], categoria=item.categoria,
+                                           nome=item.nome, fonte="usuario", confianca=1.0, estimativa=False,
+                                           motivo="Corrigido por você.")
+    regime = registro.impostos.premissas.regime if registro.impostos else None
+    impostos = await comparar(registro.nota, calc, premissas_padrao(c.settings, regime))
+    registro = registro.model_copy(update={"impostos": impostos})
+    await run_in_threadpool(c.banco.atualizar_nota, id_, usuario.id, registro)
+    regra = {"ncm": ncm if cct else None, "c_class_trib": cct, "categoria": item.categoria, "nome": item.nome}
+    await run_in_threadpool(c.banco.salvar_regra, usuario.id, chave_regra(item.descricao), regra)
+    return registro.model_copy(update={"id": id_})

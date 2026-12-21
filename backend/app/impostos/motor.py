@@ -87,6 +87,9 @@ def _q(v: Decimal) -> Decimal:
 
 def _classificacao(item: Item) -> _Classif | None:
     g = item.ibscbs
+    c = item.classificacao
+    if c is not None and c.fonte == "usuario":  # correção manual vence até a nota
+        return _Classif(c.ncm, c.cst_ibscbs, c.c_class_trib, "usuario")
     if item.nbs:
         if g is not None and g.cst and g.c_class_trib:
             return _Classif(None, g.cst, g.c_class_trib, "nota", nbs=item.nbs)

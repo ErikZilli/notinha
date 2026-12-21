@@ -8,11 +8,33 @@ from app.contexto import Contexto
 from app.calculadora.client import CalculadoraIndisponivel
 from app.impostos.motor import comparar, premissas_padrao
 from app.impostos.por_ncm import ClassificadorPorNcm
-from app.models import Nota, NotaProcessada
+from app.classificacao.texto import normalizar
+from app.models import Classificacao, Nota, NotaProcessada
 from app.visao.demo import notas_conta_demo
 
 
-async def classificar(ctx: Contexto, nota: Nota) -> None:
+def chave_regra(descricao: str) -> str:
+    return normalizar(descricao) or descricao.strip().upper()
+
+
+def aplicar_regras(ctx: Contexto, nota: Nota, usuario_id: int) -> None:
+    """Itens com a mesma descrição de um item já corrigido pela pessoa recebem a correção dela."""
+    regras = ctx.banco.regras(usuario_id, sorted({chave_regra(i.descricao) for i in nota.itens}))
+    for item in nota.itens:
+        r = regras.get(chave_regra(item.descricao))
+        if r:
+            if r.get("ncm") and r.get("c_class_trib"):
+                item.classificacao = Classificacao(
+                    ncm=r["ncm"], c_class_trib=r["c_class_trib"], cst_ibscbs=r["c_class_trib"][:3], categoria=r.get("categoria"),
+                    nome=r.get("nome"), fonte="usuario", confianca=1.0, estimativa=False,
+                    motivo="Corrigido por você em outra nota.")
+            item.categoria = r.get("categoria") or item.categoria
+            item.nome = r.get("nome") or item.nome
+
+
+async def classificar(ctx: Contexto, nota: Nota, usuario_id: int | None = None) -> None:
+    if usuario_id is not None:
+        await run_in_threadpool(aplicar_regras, ctx, nota, usuario_id)
     faltam = [i for i in nota.itens if i.classificacao is None and i.ncm is None and i.nbs is None]
     if faltam:
         for item, cls in zip(faltam, await ctx.provedor.classificar_itens(faltam), strict=True):
@@ -36,7 +58,7 @@ async def processar(
     ctx: Contexto, nota: Nota, regime: str | None, usuario_id: int | None, ficticia: bool = False
 ) -> NotaProcessada:
     """Com usuario_id salva e devolve com id; sem, só calcula (id None)."""
-    await classificar(ctx, nota)
+    await classificar(ctx, nota, usuario_id)
     impostos = await comparar(nota, ctx.calculadora, premissas_padrao(ctx.settings, regime))
     registro = NotaProcessada(
         status="processada", ficticia=ficticia, nota=nota, impostos=impostos, criado_em=datetime.now(timezone.utc)
