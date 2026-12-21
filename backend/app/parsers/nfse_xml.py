@@ -8,7 +8,7 @@ from datetime import datetime
 from lxml import etree
 
 from app.models import DadosServico, Emitente, IbsCbs, Item, Nota, Retencoes
-from app.parsers.nfe_xml import _PARSER, NotaInvalida, _busca, _caminho, _dec, _filho, _texto
+from app.parsers.nfe_xml import _PARSER, UF_POR_CODIGO, NotaInvalida, _busca, _caminho, _dec, _filho, _texto
 
 NS_NFSE = "http://www.sped.fazenda.gov.br/nfse"
 # tpRetISSQN: 1 = não retido; 2 = retido pelo tomador; 3 = retido pelo intermediário.
@@ -35,13 +35,16 @@ def eh_nfse(conteudo: bytes) -> bool:
 def parse_nfse_xml(conteudo: bytes) -> Nota:
     raiz = _raiz(conteudo)
     inf = raiz if etree.QName(raiz).localname == "infNFSe" else _busca(raiz, "infNFSe")
-    if inf is None:
-        raise NotaInvalida("XML sem infNFSe")
-    dps = _busca(inf, "infDPS")
+    dps = _busca(inf if inf is not None else raiz, "infDPS")
     if dps is None:
-        raise NotaInvalida("NFS-e sem DPS")
+        raise NotaInvalida("XML sem infNFSe nem infDPS")
+    so_dps = inf is None  # DPS: o pedido de emissão, ainda sem número de NFS-e nem valores apurados
+    if so_dps:
+        inf = dps
     emit, ender = _filho(inf, "emit"), _caminho(inf, "emit", "enderNac")
-    val_nfse = _filho(inf, "valores")
+    if so_dps:
+        emit, ender = _filho(dps, "prest"), _caminho(dps, "prest", "end", "endNac")
+    val_nfse = None if so_dps else _filho(inf, "valores")
     serv = _caminho(dps, "serv", "cServ")
     valores_dps = _filho(dps, "valores")
     trib = _filho(valores_dps, "trib")
@@ -81,16 +84,20 @@ def parse_nfse_xml(conteudo: bytes) -> Nota:
         v_cofins=v_cofins,
         ibscbs=ibscbs,
     )
+    uf = _texto(ender, "UF") or UF_POR_CODIGO.get((_texto(dps, "cLocEmi") or "")[:2])
+    avisos = ["O ISS continua igual em 2027 (só começa a cair em 2029); a reforma troca PIS/Cofins pela CBS."]
+    if so_dps:
+        avisos.append("Este XML é uma DPS (pedido de emissão): número da NFS-e e valor do ISS só saem na nota emitida.")
     return Nota(
         origem="xml",
         modelo="nfse",
         chave=id_attr[3:] if id_attr.startswith("NFS") else None,
         numero=_texto(inf, "nNFSe"),
         serie=_texto(dps, "serie"),
-        uf=_texto(ender, "UF"),
+        uf=uf,
         emitente=Emitente(
-            cnpj=_texto(emit, "CNPJ"), nome=_texto(emit, "xNome"), uf=_texto(ender, "UF"),
-            municipio_ibge=_texto(ender, "cMun"),
+            cnpj=_texto(emit, "CNPJ"), nome=_texto(emit, "xNome"), uf=uf,
+            municipio_ibge=_texto(ender, "cMun") or _texto(dps, "cLocEmi"),
             endereco=", ".join(p for p in (_texto(ender, "xLgr"), _texto(ender, "nro"), _texto(ender, "xBairro"),
                                            _texto(inf, "xLocEmi")) if p) or None,
         ),
@@ -120,5 +127,5 @@ def parse_nfse_xml(conteudo: bytes) -> Nota:
             cbs_informada=_dec(tot, "gCBS", "vCBS"),
             ibs_informado=_dec(tot, "gIBS", "vIBSTot"),
         ),
-        avisos=["O ISS continua igual em 2027 (só começa a cair em 2029); a reforma troca PIS/Cofins pela CBS."],
+        avisos=avisos,
     )

@@ -71,3 +71,13 @@ def test_despachante_escolhe_parser(fixture_bytes):
 def test_nfse_sem_infnfse():
     with pytest.raises(NotaInvalida):
         parse_nfse_xml(b'<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><x/></NFSe>')
+
+
+def test_dps_sem_envelope_da_nfse(fixture_bytes):
+    nota = parse_nfse_xml(fixture_bytes("nfse/dps_regime_normal_nfelib.xml"))
+    assert nota.modelo == "nfse"
+    assert nota.uf == "SC"  # do cLocEmi 4202404
+    assert nota.total == Decimal("20.00")
+    assert nota.servico.iss_valor is None
+    assert nota.servico.retencoes.cp == Decimal("0.40")
+    assert any("DPS" in a for a in nota.avisos)
