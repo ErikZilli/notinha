@@ -177,7 +177,7 @@ function Painel({ g }: { g: Gastos }) {
         <div className="card">
           <div className="card-t">
             <h2>Últimas notas</h2>
-            <span className="s">{nomeMes(mes)}</span>
+            <span className="s">mais recentes</span>
           </div>
           <div className="notes">
             {g.ultimas_notas.map((n) => {

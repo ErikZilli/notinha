@@ -52,6 +52,8 @@ export interface Item {
 
 export interface Emitente {
   cnpj?: string | null;
+  municipio_ibge?: string | null;
+  regime_tributario?: string | null;
   nome?: string | null;
   uf?: string | null;
   endereco?: string | null;
@@ -117,7 +119,8 @@ export interface NotaResultado {
   /** null na nota de exemplo (não é gravada) */
   id: Id | null;
   criado_em: string;
-  status: "processada";
+  /** "parcial": só a chave foi lida (POST /notas/chave fora do RS), id null e itens [] */
+  status: "processada" | "parcial";
   ficticia: boolean;
   nota: Nota;
   impostos: ComparacaoImpostos | null;

@@ -111,11 +111,11 @@ export const mockApi: NotinhaApi = {
   async cadastrar({ nome, email, senha }) {
     await espera();
     const e = email.trim().toLowerCase();
-    if (!nome.trim() || !e.includes("@") || senha.length < 6) {
-      throw new ApiError(422, "Preencha nome, um e-mail válido e uma senha com pelo menos 6 caracteres.");
+    if (!nome.trim() || !e.includes("@") || senha.length < 8) {
+      throw new ApiError(422, "Preencha nome, um e-mail válido e uma senha com pelo menos 8 caracteres.");
     }
     const db = lerDb();
-    if (db.contas[e]) throw new ApiError(422, "Já existe uma conta com esse e-mail.");
+    if (db.contas[e]) throw new ApiError(409, "Já existe uma conta com esse e-mail.");
     const usuario: Usuario = { id: crypto.randomUUID(), nome: nome.trim(), email: e, demo: false };
     db.contas[e] = { usuario, senhaHash: await hash(senha), notas: [] };
     const token = novoToken(db, e);

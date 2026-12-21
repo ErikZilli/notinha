@@ -134,7 +134,7 @@ export default function Entrar() {
                 id="senha"
                 name="senha"
                 type="password"
-                minLength={6}
+                minLength={8}
                 autoComplete={aba === "cadastro" ? "new-password" : "current-password"}
                 required
               />
