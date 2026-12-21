@@ -2,6 +2,7 @@
  * Dados de exemplo FICTÍCIOS (loja, cupom e valores), os mesmos do design/mockup.html.
  * Usados pelo mock enquanto o backend não expõe todos os endpoints.
  */
+import { montarChave } from "@/lib/chave";
 import { r2 } from "@/lib/format";
 import type { Categoria, Gastos, ImpostoItem, NotaResultado, NotaResumo, Regime, Tratamento2027 } from "./types";
 
@@ -29,6 +30,16 @@ const ITENS: ItemFixture[] = [
   { cod: "007", cupom: "AMACIANTE ROUPAS 2L", nome: "Amaciante de roupas (2 L)", q: 1, un: 16.9, cat: "limpeza", ncm: "38099190", cct: "000001", conf: 0.84, trat: "padrao", motivo: "Produto de limpeza: alíquota padrão" },
   { cod: "008", cupom: "ESPONJA LOUCA C/3", nome: "Esponja de louça (3 un.)", q: 1, un: 5.49, cat: "limpeza", ncm: "39249000", cct: "000001", conf: 0.72, trat: "padrao", motivo: "Utensílio doméstico: alíquota padrão" },
 ];
+
+/** Chaves fictícias com DV válido: a do cupom de exemplo (NFC-e do RS) e uma NF-e de SP. */
+export const CHAVE_GIRASSOL = montarChave({ uf: "43", aamm: "2612", cnpj: "00000000000000", modelo: "65", serie: 1, numero: 4512, codigo: "00004512" });
+export const CHAVE_SP = montarChave({ uf: "35", aamm: "2611", cnpj: "22222222000122", modelo: "55", serie: 2, numero: 88231, codigo: "31415926" });
+
+/** Empresas fictícias que o mock "encontra" pelo CNPJ (o backend consulta a BrasilAPI). */
+export const EMPRESAS: Record<string, { nome: string; endereco: string }> = {
+  "00000000000000": { nome: "Mercado Girassol", endereco: "R. das Palmeiras, 120, Centro" },
+  "22222222000122": { nome: "Distribuidora Modelo Fictícia S.A.", endereco: "Av. Exemplo, 1000, São Paulo, SP" },
+};
 
 export const ALIQUOTA: Record<Regime, number> = { lucro_real: 9.25, lucro_presumido: 3.65 };
 const CBS_2027 = 10.4;
@@ -84,7 +95,7 @@ export function notaExemplo(id: string = EXEMPLO_ID, regime: Regime = "lucro_rea
     nota: {
       origem: "foto",
       modelo: "65",
-      chave: "4326 1200 0000 0000 0000 6500 1000 0045 1210 0000 4512".replace(/ /g, ""),
+      chave: CHAVE_GIRASSOL,
       uf: "RS",
       numero: "004512",
       serie: "001",

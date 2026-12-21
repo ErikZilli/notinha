@@ -20,7 +20,7 @@ export interface Sessao {
   usuario: Usuario;
 }
 
-export type Origem = "xml" | "qr" | "foto";
+export type Origem = "xml" | "qr" | "foto" | "chave";
 export type Regime = "lucro_real" | "lucro_presumido";
 export type Categoria = "alimentos" | "bebidas" | "limpeza" | "higiene" | "hortifruti" | "padaria" | "outros";
 export type Tratamento2027 = "zero" | "reduzida" | "padrao" | "seletivo";
@@ -115,6 +115,24 @@ export interface ComparacaoImpostos {
   avisos: string[];
 }
 
+/** O que a chave de acesso revela sozinha (POST /notas/chave). */
+export interface ChaveInfo {
+  chave: string;
+  codigo_uf: string;
+  uf: string | null;
+  /** "2026-12" */
+  ano_mes: string;
+  cnpj: string;
+  modelo: string;
+  tipo_documento: string;
+  serie: string;
+  numero: string;
+  tipo_emissao: string;
+  codigo_numerico: string;
+  dv: string;
+  dv_valido: boolean;
+}
+
 export interface NotaResultado {
   /** null na nota de exemplo (não é gravada) */
   id: Id | null;
@@ -124,6 +142,7 @@ export interface NotaResultado {
   ficticia: boolean;
   nota: Nota;
   impostos: ComparacaoImpostos | null;
+  chave_info?: ChaveInfo | null;
 }
 
 export interface NotaResumo {
@@ -176,6 +195,8 @@ export interface NotinhaApi {
   lerFoto(token: string, arquivo: File, regime?: Regime): Promise<NotaResultado>;
   lerXml(token: string, arquivo: File, regime?: Regime): Promise<NotaResultado>;
   lerQr(token: string, url: string, regime?: Regime): Promise<NotaResultado>;
+  /** completa (status "processada") se for NFC-e do RS; senão "parcial": id null, itens [] e chave_info */
+  lerChave(token: string, chave: string, regime?: Regime): Promise<NotaResultado>;
   lerExemplo(token: string, regime?: Regime): Promise<NotaResultado>;
   listarNotas(token: string): Promise<NotaResumo[]>;
   obterNota(token: string, id: Id, regime?: Regime): Promise<NotaResultado>;

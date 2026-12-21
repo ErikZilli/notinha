@@ -4,7 +4,8 @@
  * Contas criadas aqui ficam no localStorage deste navegador (só para demonstração).
  */
 import { r2 } from "@/lib/format";
-import { EXEMPLO_ID, GASTOS_DEMO, NOTAS_DEMO, acumular, notaExemplo } from "./fixtures";
+import { decodificar } from "@/lib/chave";
+import { CHAVE_GIRASSOL, EMPRESAS, EXEMPLO_ID, GASTOS_DEMO, NOTAS_DEMO, acumular, notaExemplo } from "./fixtures";
 import { ApiError, type Gastos, type NotaResultado, type NotaResumo, type NotinhaApi, type Regime, type Sessao, type Usuario } from "./types";
 
 const DB_KEY = "notinha.mock.db";
@@ -162,6 +163,42 @@ export const mockApi: NotinhaApi = {
       throw new ApiError(422, "Por enquanto só lemos o link da NFC-e do RS (SVRS). Para outros estados, envie a foto do cupom.");
     }
     return salvarLeitura(token);
+  },
+
+  async lerChave(token, texto, regime) {
+    await espera(500);
+    quem(token);
+    const info = decodificar(texto);
+    if (!info) throw new ApiError(422, "Chave de acesso inválida: a chave precisa ter 44 dígitos.");
+    if (!info.dv_valido) throw new ApiError(422, "Chave de acesso inválida: dígito verificador não confere.");
+    const empresa = EMPRESAS[info.cnpj];
+    if (info.modelo === "65" && info.uf === "RS" && info.chave === CHAVE_GIRASSOL) {
+      // no mock só a chave do cupom de exemplo "existe" no SVRS
+      return { ...notaExemplo(EXEMPLO_ID, regime), id: null, chave_info: info };
+    }
+    const avisos = empresa ? [] : ["Não consegui buscar a empresa pelo CNPJ agora."];
+    avisos.push(
+      `A chave mostra uma ${info.tipo_documento} de ${info.uf ?? info.codigo_uf} emitida em ${info.ano_mes.slice(5)}/${info.ano_mes.slice(0, 4)}. Os itens só aparecem com a foto do cupom ou o XML: envie um dos dois.`,
+    );
+    return {
+      id: null,
+      criado_em: new Date().toISOString(),
+      status: "parcial",
+      ficticia: true,
+      nota: {
+        origem: "chave",
+        modelo: info.modelo === "55" || info.modelo === "65" ? info.modelo : null,
+        chave: info.chave,
+        uf: info.uf,
+        numero: info.numero,
+        serie: info.serie,
+        emitente: { cnpj: info.cnpj, nome: empresa?.nome ?? null, uf: info.uf, endereco: empresa?.endereco ?? null },
+        itens: [],
+        avisos,
+      },
+      impostos: null,
+      chave_info: info,
+    };
   },
 
   async lerExemplo(token, regime) {

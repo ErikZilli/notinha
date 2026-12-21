@@ -48,6 +48,7 @@ export const httpApi: NotinhaApi = {
   lerFoto: (token, f, regime) => chamar(`/notas/foto${qs(regime)}`, { method: "POST", body: arquivo(f), token }),
   lerXml: (token, f, regime) => chamar(`/notas/xml${qs(regime)}`, { method: "POST", body: arquivo(f), token }),
   lerQr: (token, url, regime) => chamar("/notas/qr", { method: "POST", body: json({ url, regime }), token }),
+  lerChave: (token, chave, regime) => chamar("/notas/chave", { method: "POST", body: json({ chave, regime }), token }),
   lerExemplo: (token, regime) => chamar(`/notas/exemplo${qs(regime)}`, { method: "POST", token }),
   listarNotas: (token) => chamar("/notas", { token }),
   obterNota: (token, id, regime?: Regime) =>

@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icons";
+import { ChavePainel } from "@/components/ChavePainel";
 import { Leitura } from "@/components/Leitura";
+import { CHAVE_GIRASSOL, CHAVE_SP } from "@/lib/api/fixtures";
+import { dvConfere, mascarar, soDigitos } from "@/lib/chave";
 import { api, ApiError, type NotaResultado } from "@/lib/api";
 import { gravarNotaAtual, useNotaAtual, useSessao } from "@/lib/sessao";
 
@@ -18,6 +21,9 @@ export default function LerNota() {
   const [arquivo, setArquivo] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
   const [qrAberto, setQrAberto] = useState(false);
+  const [chaveAberta, setChaveAberta] = useState(false);
+  const [chave, setChave] = useState("");
+  const [parcial, setParcial] = useState<NotaResultado | null>(null);
   const pediuExemplo = useRef(false);
 
   const token = sessao?.token;
@@ -38,7 +44,12 @@ export default function LerNota() {
     try {
       const r = await acao();
       setArquivo(nome);
-      gravarNotaAtual(r);
+      if (r.status === "parcial") {
+        setParcial(r);
+      } else {
+        setParcial(null);
+        gravarNotaAtual(r);
+      }
     } catch (e) {
       setErro(e instanceof ApiError ? e.message : "Não consegui ler essa nota. Tente de novo.");
     } finally {
@@ -66,6 +77,14 @@ export default function LerNota() {
     if (!url || !token) return;
     void ler("link do QR code", () => api.lerQr(token, url));
   }
+
+  function enviarChave(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    if (!token || !dvConfere(chave)) return;
+    void ler("chave de acesso", () => api.lerChave(token, soDigitos(chave)));
+  }
+  const digitos = soDigitos(chave).length;
+  const chaveOk = digitos === 44 && dvConfere(chave);
 
   const exemplo = nota?.id === null;
   const nomeArquivo =
@@ -95,7 +114,7 @@ export default function LerNota() {
             lerArquivo(e.dataTransfer.files[0], "foto");
           }}
         >
-          <input type="file" accept="image/*" aria-label="Foto do cupom" onChange={(e) => lerArquivo(e.target.files?.[0], "foto")} />
+          <input id="arq-foto" type="file" accept="image/*" aria-label="Foto do cupom" onChange={(e) => lerArquivo(e.target.files?.[0], "foto")} />
           <div className="drop-ic">
             <Icon id="i-camera" />
           </div>
@@ -113,7 +132,7 @@ export default function LerNota() {
         </label>
         <div className="alts">
           <label className="alt">
-            <input type="file" accept=".xml,text/xml,application/xml" aria-label="XML da NF-e" onChange={(e) => lerArquivo(e.target.files?.[0], "xml")} />
+            <input id="arq-xml" type="file" accept=".xml,text/xml,application/xml" aria-label="XML da NF-e" onChange={(e) => lerArquivo(e.target.files?.[0], "xml")} />
             <Icon id="i-code" />
             <b>XML da NF-e</b>
             <span>nota de fornecedor</span>
@@ -122,6 +141,11 @@ export default function LerNota() {
             <Icon id="i-qr" />
             <b>Link do QR code</b>
             <span>NFC-e do RS</span>
+          </button>
+          <button type="button" className="alt" aria-expanded={chaveAberta} onClick={() => setChaveAberta((v) => !v)}>
+            <Icon id="i-receipt" />
+            <b>Chave de 44 dígitos</b>
+            <span>NF-e ou NFC-e</span>
           </button>
         </div>
       </div>
@@ -138,6 +162,35 @@ export default function LerNota() {
         </form>
       )}
 
+      {chaveAberta && (
+        <form className="qrform kform" onSubmit={enviarChave}>
+          <label htmlFor="chave" className="sr-only">
+            Chave de acesso de 44 dígitos
+          </label>
+          <input
+            id="chave"
+            className="mono"
+            inputMode="numeric"
+            autoComplete="off"
+            value={chave}
+            onChange={(e) => setChave(mascarar(e.target.value))}
+            placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000"
+            aria-describedby="chave-st"
+          />
+          <button className="btn btn-primary" type="submit" disabled={!chaveOk || lendo !== null}>
+            Consultar chave
+          </button>
+          <p id="chave-st" className={`kf-st${digitos === 44 ? (chaveOk ? " ok" : " bad") : ""}`} aria-live="polite">
+            {digitos < 44 ? `${digitos} de 44 dígitos` : chaveOk ? "Dígito verificador confere" : "Dígito verificador não confere. Confira a chave."}
+          </p>
+          <div className="kf-ex">
+            Testar com:
+            <button type="button" onClick={() => setChave(mascarar(CHAVE_GIRASSOL))}>NFC-e do RS (fictícia)</button>
+            <button type="button" onClick={() => setChave(mascarar(CHAVE_SP))}>NF-e de SP (fictícia)</button>
+          </div>
+        </form>
+      )}
+
       {erro && (
         <div className="alert" role="alert">
           <Icon id="i-alert" size={17} />
@@ -145,7 +198,13 @@ export default function LerNota() {
         </div>
       )}
 
-      {nota ? (
+      {parcial?.chave_info ? (
+        <ChavePainel info={parcial.chave_info} resultado={parcial} idFoto="arq-foto" idXml="arq-xml" />
+      ) : nota?.chave_info ? (
+        <ChavePainel info={nota.chave_info} resultado={nota} idFoto="arq-foto" idXml="arq-xml" />
+      ) : null}
+
+      {parcial ? null : nota ? (
         <Leitura key={`${nota.id}-${nota.criado_em}-${nota.impostos?.premissas.regime}`} resultado={nota} onVerResultado={() => router.push("/resultado")} />
       ) : (
         <div className="stage" aria-busy="true" />
