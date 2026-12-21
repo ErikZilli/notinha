@@ -1,4 +1,4 @@
-// Conferência contra o backend real: rodar com o app em modo http na 3000.
+// Conferência contra o backend real: rodar com o app em modo http na 3001 (API na 8001).
 // node e2e/http-smoke.mjs
 import { chromium } from "@playwright/test";
 import path from "node:path";
@@ -10,7 +10,7 @@ const out = path.resolve("e2e/prints");
 const b = await chromium.launch();
 const log = [];
 for (const w of [1440, 390]) {
-  const ctx = await b.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 } });
+  const ctx = await b.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const p = await ctx.newPage();
   p.on("console", (m) => ["error", "warning"].includes(m.type()) && log.push(`${w} ${m.type()} ${m.text()}`));
   p.on("pageerror", (e) => log.push(`${w} pageerror ${e.message}`));
@@ -37,7 +37,29 @@ for (const w of [1440, 390]) {
   await p.getByRole("button", { name: /presumido/i }).click();
   await p.waitForTimeout(1500);
   passo(`presumido: hoje ${await p.getByTestId("imposto-hoje").innerText()}`);
-  // nota salva para a conta: a lista deve ter 1
+  // exportação: selo do motivo, exemplo público, sem imposto nos dois casos
+  await p.goto(`http://localhost:${PORTA}/ler`);
+  await gal.getByRole("button", { name: /Ler o exemplo: Exportação de fornos/ }).click();
+  await p.waitForURL(/\/resultado/, { timeout: 30000 });
+  const r = p.getByRole("region", { name: "Resultado da nota" });
+  await r.getByTestId("imposto-hoje").waitFor();
+  await p.waitForTimeout(1200);
+  passo(`forno: selo origem "${await r.locator(".r-head .chip").innerText()}", selos ${JSON.stringify(await r.locator("table .chip").allInnerTexts())}`);
+  passo(`forno: ${await r.locator(".diff").innerText()}`);
+  await p.screenshot({ path: `${out}/http-forno-${w}.png`, fullPage: true });
+  // corrigir item pelo PATCH, com NCM da tabela oficial
+  await r.getByRole("button", { name: /^Corrigir / }).first().click();
+  const dlg = p.getByRole("dialog", { name: "Corrigir item" });
+  await dlg.getByLabel("Nome").fill("Forno industrial TB2001210");
+  const cb = dlg.getByRole("combobox", { name: "NCM (tabela oficial)" });
+  await cb.fill("8514");
+  await dlg.getByRole("listbox").getByRole("option").first().waitFor({ timeout: 10000 });
+  passo(`busca NCM 8514: ${await dlg.getByRole("listbox").getByRole("option").count()} opções`);
+  await dlg.getByRole("listbox").getByRole("option").first().click();
+  await dlg.getByRole("button", { name: "Salvar correção" }).click();
+  await r.locator(".corr-ok").waitFor({ timeout: 10000 });
+  passo(`corrigir: ${await r.locator(".corr-ok").innerText()}`);
+  // nota salva para a conta
   await p.goto(`http://localhost:${PORTA}/notas`);
   const t = p.getByRole("region", { name: "Minhas notas" });
   await t.getByRole("heading", { name: /notas?$/ }).first().waitFor({ timeout: 10000 }).catch(() => undefined);
@@ -47,12 +69,27 @@ for (const w of [1440, 390]) {
   passo(`busca "desenvolvimento": ${await t.locator(".card-t h2, .empty h2").first().innerText()}`);
   await t.getByLabel("Buscar por loja ou produto").fill("");
   await p.waitForTimeout(1000);
-  if (await t.getByRole("button", { name: /^Excluir a nota/ }).count()) {
-    await t.getByRole("button", { name: /^Excluir a nota/ }).first().click();
-    await t.getByRole("button", { name: "Excluir", exact: true }).click();
-    await t.getByRole("status").waitFor();
-    passo(`excluir: ${await t.getByRole("status").innerText()}`);
-  }
+  // período: só dezembro de 2026 (o forno é de 2022 e fica de fora)
+  await t.getByRole("group", { name: "Período" }).getByRole("button", { name: "Escolher datas" }).click();
+  await t.getByLabel("De", { exact: true }).fill("2022-05-01");
+  await t.getByLabel("Até", { exact: true }).fill("2022-05-31");
+  await p.waitForTimeout(1200);
+  passo(`período mai/2022: ${await t.locator(".card-t h2, .empty h2").first().innerText()}`);
+  const [csv] = await Promise.all([p.waitForEvent("download"), t.getByRole("button", { name: "Exportar CSV" }).click()]);
+  const texto = Buffer.concat(await (await csv.createReadStream()).toArray()).toString("utf8");
+  passo(`CSV ${csv.suggestedFilename()}: ${texto.trim().split(/\r?\n/).length} linhas, 1ª item: ${texto.split(/\r?\n/)[1]?.slice(0, 90)}`);
+  await t.getByRole("group", { name: "Período" }).getByRole("button", { name: "Tudo" }).click();
+  await p.waitForTimeout(1000);
+  // excluir com desfazer: desfaz uma vez, depois deixa o prazo passar
+  await t.getByRole("button", { name: /^Excluir a nota/ }).first().click();
+  await p.getByRole("button", { name: "Desfazer" }).click();
+  passo(`desfazer: ${await t.getByRole("status").first().innerText()}`);
+  const antes = await t.locator(".card-t h2").first().innerText();
+  await t.getByRole("button", { name: /^Excluir a nota/ }).first().click();
+  await p.waitForTimeout(7500);
+  await p.reload();
+  await p.waitForTimeout(1500);
+  passo(`excluir: antes "${antes}", depois do prazo e recarregar "${await t.locator(".card-t h2, .empty h2").first().innerText()}"`);
   // conta
   await p.goto(`http://localhost:${PORTA}/conta`);
   const c = p.getByRole("region", { name: "Minha conta" });

@@ -16,7 +16,7 @@ const browser = await chromium.launch();
 const foto = async (page, nome) => (await page.evaluate(() => window.scrollTo(0, 0)), page.screenshot({ path: `${out}/${nome}.png`, fullPage: true, caret: "initial" }));
 
 for (const w of larguras) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const page = await ctx.newPage();
   // mockup
   for (const tela of process.argv.includes("app") ? [] : ["ler", "resultado", "gastos"]) {
@@ -62,6 +62,16 @@ for (const w of larguras) {
   await page.goto(`http://localhost:${PORTA}/notas`);
   await page.getByRole("button", { name: /^Abrir a nota de / }).first().waitFor();
   await foto(page, `app-notas-${w}`);
+  await page.getByRole("group", { name: "Período" }).getByRole("button", { name: "Escolher datas" }).click();
+  await page.getByLabel("De", { exact: true }).fill("2026-11-01");
+  await page.getByLabel("Até", { exact: true }).fill("2026-11-30");
+  await page.getByRole("heading", { name: "11 notas" }).waitFor();
+  await foto(page, `app-notas-periodo-${w}`);
+  await page.goto(`http://localhost:${PORTA}/gastos`);
+  await page.getByRole("button", { name: "Mês anterior" }).click();
+  await page.getByRole("heading", { name: "Novembro de 2026", level: 1 }).waitFor();
+  await page.waitForTimeout(1500);
+  await foto(page, `app-gastos-novembro-${w}`);
   await page.goto(`http://localhost:${PORTA}/nao-existe`);
   await page.getByRole("heading", { name: "Essa página não existe" }).waitFor();
   await foto(page, `app-404-${w}`);
@@ -73,7 +83,7 @@ for (const w of larguras) {
   await ctx.close();
 
   // conta de verdade (cadastro novo), com o medidor de força aparecendo
-  const ctx2 = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1 });
+  const ctx2 = await browser.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: 1, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const p2 = await ctx2.newPage();
   await p2.goto(`http://localhost:${PORTA}/entrar`, { waitUntil: "networkidle" });
   await p2.getByLabel("Nome").fill("Marina Souza");
@@ -88,6 +98,31 @@ for (const w of larguras) {
   await c.getByLabel("Confirmar nova senha").fill("Girassol#Az");
   await p2.waitForTimeout(400);
   await foto(p2, `app-conta-${w}`);
+  // corrigir item numa nota da conta
+  await p2.goto(`http://localhost:${PORTA}/ler`);
+  await p2.locator("#arq-xml").setInputFiles({ name: "nota.xml", mimeType: "text/xml", buffer: Buffer.from("<nfeProc/>") });
+  await p2.getByRole("heading", { name: /Pronto\./ }).waitFor({ timeout: 20000 });
+  if (w < 500) await foto(p2, `app-ler-camera-${w}`);
+  await p2.getByRole("button", { name: "Ver resultado" }).click();
+  await p2.waitForURL(/resultado/);
+  await p2.waitForTimeout(800);
+  await p2.getByRole("button", { name: "Corrigir Biscoito recheado (130 g)" }).click();
+  const dlg = p2.getByRole("dialog", { name: "Corrigir item" });
+  await dlg.getByLabel("Nome").fill("Biscoito de chocolate (130 g)");
+  await dlg.getByRole("combobox", { name: "NCM (tabela oficial)" }).fill("biscoito");
+  await dlg.getByRole("listbox").waitFor();
+  await p2.waitForTimeout(300);
+  await p2.screenshot({ path: `${out}/app-corrigir-${w}.png`, caret: "initial" });
+  await dlg.getByRole("listbox").getByRole("option").first().click();
+  await dlg.getByRole("button", { name: "Salvar correção" }).click();
+  await p2.getByRole("status").filter({ hasText: "corrigido" }).waitFor();
+  await foto(p2, `app-corrigido-${w}`);
+  // desfazer exclusão
+  await p2.goto(`http://localhost:${PORTA}/notas`);
+  await p2.getByRole("button", { name: /^Excluir a nota de / }).click();
+  await p2.getByRole("button", { name: "Desfazer" }).waitFor();
+  await p2.screenshot({ path: `${out}/app-desfazer-${w}.png`, caret: "initial" });
+  await p2.getByRole("button", { name: "Desfazer" }).click();
   await ctx2.close();
 }
 await browser.close();

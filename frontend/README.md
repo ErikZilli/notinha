@@ -6,8 +6,13 @@ Next.js 16 + TypeScript. Três telas (Ler nota, Resultado da nota, Meus gastos) 
 
 ## Telas
 
-Ler nota (foto, XML, link do QR, chave de 44 dígitos e exemplos públicos), Resultado da nota, Meus gastos,
-Minhas notas (busca, abrir, excluir), Minha conta (dados, senha, sair, excluir) e a página 404.
+Ler nota (foto, câmera direta no celular, XML, link do QR, chave de 44 dígitos e exemplos públicos),
+Resultado da nota (corrigir nome, categoria e NCM pela tabela oficial; a correção vale para as próximas notas),
+Meus gastos (mês a mês, CSV), Minhas notas (busca, período, paginação, CSV, excluir com desfazer),
+Minha conta (dados, senha, sair, excluir) e a página 404.
+
+O selo do tratamento em 2027 usa o `motivo_2027` que o backend manda (exportação imune, cesta básica,
+hortifrúti, redução de 60%...), nunca a alíquota zero sozinha.
 Os exemplos públicos do modo mock saem de `backend/exemplos/publicos` (`python scripts/gerar_exemplos.py`).
 
 ## Rodar
@@ -17,6 +22,11 @@ cd frontend
 npm install
 npm run dev          # http://localhost:3000
 ```
+
+**App instalável (PWA):** `src/app/manifest.ts`, ícones em `public/` (`python scripts/gerar_icones.py`) e
+`public/sw.js`, que só guarda a página "Sem conexão" (nenhum dado de nota fica em cache). O service worker
+só é registrado em produção (`npm run build && npm start`); o botão "Instalar o app" aparece quando o
+navegador oferece a instalação.
 
 ## API
 
@@ -35,9 +45,14 @@ $env:NEXT_PUBLIC_API_MODE="http"; npm run dev
 
 ## Testes
 
+Os testes e prints usam a porta **3001** (a 3000 fica livre para quem estiver testando o app à mão) e
+uma pasta de build separada, `.next-testes`, para rodar ao lado do `npm run dev` da 3000.
+
 ```bash
 npx playwright install chromium   # uma vez
-npm run test:e2e                   # fluxo demo, demo só leitura e cadastro, em 1440 e 390 px
-node e2e/prints.mjs                # com o dev server no ar: prints do mockup e do app em e2e/prints/ (app: só o app)
-node e2e/http-smoke.mjs            # com o app em modo http: cadastro, exemplos, notas e conta contra o backend real
+npm run test:e2e                   # sobe o next na 3001 (modo mock) e testa tudo em 1440 e 390 px
+node e2e/prints.mjs                # com o next da 3001 no ar: prints do mockup e do app em e2e/prints/ (app: só o app)
+node e2e/http-smoke.mjs            # com o next da 3001 em modo http: fluxo contra o backend real (use a API na 8001)
 ```
+
+Para subir o servidor de testes à mão: `NEXT_PUBLIC_API_MODE=mock NEXT_DIST_DIR=.next-testes npx next dev --port 3001`.
