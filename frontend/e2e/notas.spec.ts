@@ -40,13 +40,77 @@ test("minhas notas: lista, busca, abre e exclui", async ({ page, isMobile }) => 
   await expect(page).toHaveURL(/\/resultado$/);
   await expect(page.getByRole("cell", { name: /Arroz branco tipo 1 \(5 kg\)/ }).first()).toBeVisible();
 
+  // excluir: some na hora, com Desfazer por alguns segundos
   await irParaNotas(page, isMobile);
   await t.getByRole("button", { name: /^Excluir a nota de / }).click();
-  await t.getByRole("button", { name: "Cancelar" }).click();
+  const toast = page.getByRole("status").filter({ hasText: "excluída" });
+  await expect(toast).toBeVisible();
+  await expect(t.getByText("Você ainda não leu nenhuma nota")).toBeVisible();
+  await toast.getByRole("button", { name: "Desfazer" }).click();
+  await expect(t.getByRole("heading", { name: "1 nota" })).toBeVisible();
+  await expect(t.getByRole("status")).toContainText("mantida");
+
   await t.getByRole("button", { name: /^Excluir a nota de / }).click();
-  await t.getByRole("button", { name: "Excluir", exact: true }).click();
-  await expect(t.getByRole("status")).toHaveText("Nota excluída.");
-  await expect(t.getByRole("heading", { name: /^\d+ notas?$/ })).toHaveCount(0);
+  await expect(toast).toBeVisible();
+  // passado o prazo, a exclusão vai para o servidor: recarregar mostra a lista vazia
+  await expect(toast).toBeHidden({ timeout: 10_000 });
+  await page.reload();
+  await expect(tela(page).getByText("Você ainda não leu nenhuma nota")).toBeVisible();
+});
+
+test("demo: período e paginação na lista de notas", async ({ page, isMobile }) => {
+  await page.goto("/entrar");
+  await page.locator("main.auth").getByRole("button", { name: /Testar sem cadastro/ }).click();
+  await expect(page).toHaveURL(/\/ler$/);
+  await irParaNotas(page, isMobile);
+  const t = tela(page);
+  await expect(t.getByRole("heading", { name: "27 notas" })).toBeVisible();
+  await expect(t.getByRole("button", { name: /^Abrir a nota de / })).toHaveCount(10);
+  await expect(t.getByText("Mostrando 10 de 27")).toBeVisible();
+  await t.getByRole("button", { name: "Carregar mais" }).click();
+  await expect(t.getByRole("button", { name: /^Abrir a nota de / })).toHaveCount(20);
+  await t.getByRole("button", { name: "Carregar mais" }).click();
+  await expect(t.getByRole("button", { name: /^Abrir a nota de / })).toHaveCount(27);
+  await expect(t.getByRole("button", { name: "Carregar mais" })).toHaveCount(0);
+
+  // datas livres: só novembro de 2026
+  await t.getByRole("group", { name: "Período" }).getByRole("button", { name: "Escolher datas" }).click();
+  await t.getByLabel("De", { exact: true }).fill("2026-11-01");
+  await t.getByLabel("Até", { exact: true }).fill("2026-11-30");
+  await expect(t.getByRole("heading", { name: "11 notas" })).toBeVisible();
+  // período sem notas
+  await t.getByLabel("De", { exact: true }).fill("2025-01-01");
+  await t.getByLabel("Até", { exact: true }).fill("2025-01-31");
+  await expect(t.getByText("Nenhuma nota nesse período")).toBeVisible();
+  await t.getByRole("button", { name: "Ver todas as notas" }).click();
+  await expect(t.getByRole("heading", { name: "27 notas" })).toBeVisible();
+
+  // abrir uma nota que não é a de exemplo traz a loja dela
+  await t.getByRole("button", { name: "Abrir a nota de Hortifruti Pé de Fruta" }).first().click();
+  await expect(page).toHaveURL(/\/resultado$/);
+  await expect(page.getByRole("heading", { name: /Hortifruti Pé de Fruta/ })).toBeVisible();
+});
+
+test("exportar CSV das notas: uma linha por item, pronto para o Excel", async ({ page, isMobile }) => {
+  await page.goto("/entrar");
+  await page.locator("main.auth").getByRole("button", { name: /Testar sem cadastro/ }).click();
+  await expect(page).toHaveURL(/\/ler$/);
+  await irParaNotas(page, isMobile);
+  const t = tela(page);
+  await t.getByRole("group", { name: "Período" }).getByRole("button", { name: "Escolher datas" }).click();
+  await t.getByLabel("De", { exact: true }).fill("2026-12-14");
+  await t.getByLabel("Até", { exact: true }).fill("2026-12-16");
+  await expect(t.getByRole("heading", { name: "2 notas" })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), t.getByRole("button", { name: "Exportar CSV" }).click()]);
+  expect(download.suggestedFilename()).toBe("notinha-notas-2026-12-14-a-2026-12-16.csv");
+  const texto = (await download.createReadStream()).toArray().then((p) => Buffer.concat(p).toString("utf8"));
+  const csv = await texto;
+  expect(csv.charCodeAt(0)).toBe(0xfeff);
+  const linhas = csv.slice(1).trim().split("\r\n");
+  expect(linhas[0]).toBe("data;loja;cnpj;numero;item;nome;categoria;ncm;quantidade;unidade;valor_unitario;valor_total;imposto_hoje;imposto_2027");
+  expect(linhas).toHaveLength(1 + 16);
+  expect(linhas[1]).toMatch(/^14\/12\/2026;Mercado Girassol;/);
+  expect(linhas[1]).toContain(";27,90;");
 });
 
 test("minhas notas na demo: só leitura, sem excluir", async ({ page, isMobile }) => {

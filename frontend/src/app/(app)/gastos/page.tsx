@@ -5,43 +5,62 @@ import { useEffect, useRef, useState } from "react";
 import { CatIcon, Icon } from "@/components/Icons";
 import { api, ApiError, type Gastos } from "@/lib/api";
 import { CATEGORIAS, brl, mesCurto, mesesNoTexto, nomeMes, nomeProduto, num, partesData, pct, toNum } from "@/lib/format";
+import { baixar, csvGastos } from "@/lib/csv";
+import { somarMes } from "@/lib/periodo";
 import { useSessao } from "@/lib/sessao";
 
 export default function MeusGastos() {
   const sessao = useSessao();
   const token = sessao?.token;
-  const [dados, setDados] = useState<Gastos | null>(null);
+  // null: o mês que o servidor escolher (o atual)
+  const [mes, setMes] = useState<string | null>(null);
+  const [res, setRes] = useState<{ pedido: string | null; g: Gastos } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [mesAtual, setMesAtual] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
     let vivo = true;
     api
-      .gastos(token)
-      .then((g) => vivo && setDados(g))
-      .catch((e: unknown) => vivo && setErro(e instanceof ApiError ? e.message : "Não consegui carregar seus gastos."));
+      .gastos(token, mes ?? undefined)
+      .then((g) => {
+        if (!vivo) return;
+        setRes({ pedido: mes, g });
+        setErro(null);
+        if (mes === null) setMesAtual(g.mes);
+      })
+      .catch((e: unknown) => vivo && setErro(e instanceof ApiError ? (e.status === 0 ? "Sem conexão com o servidor." : e.message) : "Não consegui carregar seus gastos."));
     return () => {
       vivo = false;
     };
-  }, [token]);
+  }, [token, mes, tentativa]);
 
   if (erro) {
     return (
       <section className="screen" aria-label="Meus gastos">
         <div className="alert" role="alert">
           <Icon id="i-alert" size={17} />
-          {erro}
+          <span>{erro}</span>
+          <button type="button" className="kp-ghost" onClick={() => setTentativa((t) => t + 1)}>
+            Tentar de novo
+          </button>
         </div>
       </section>
     );
   }
-  if (!dados) return <section className="screen" aria-label="Meus gastos" aria-busy="true" />;
-  if (dados.notas_lidas === 0) {
+  if (!res) return <section className="screen" aria-label="Meus gastos" aria-busy="true" />;
+  const g = res.g;
+  const carregando = res.pedido !== mes;
+  // o primeiro mês que o servidor devolve é o atual: limite do "próximo mês"
+  const nav = <Cabecalho g={g} ultimo={mesAtual ?? g.mes} carregando={carregando} aoMudar={setMes} />;
+  if (g.notas_lidas === 0) {
     return (
-      <section className="screen" aria-label="Meus gastos">
+      <section className="screen" aria-label="Meus gastos" aria-busy={carregando}>
+        {nav}
         <div className="card empty">
-          <h2>Seus gastos aparecem aqui</h2>
-          <p>Leia a primeira nota do mês para ver total, categorias e variação de preço.</p>
+          <h2>{mes ? `Nenhuma nota em ${nomeMes(Number(g.mes.slice(5)))} de ${g.mes.slice(0, 4)}` : "Seus gastos aparecem aqui"}</h2>
+          <p>{mes ? "Escolha outro mês ou leia uma nota deste período." : "Leia a primeira nota do mês para ver total, categorias e variação de preço."}</p>
           <Link className="btn btn-primary" href="/ler">
             <Icon id="i-scan" size={17} />
             Ler nota
@@ -50,11 +69,45 @@ export default function MeusGastos() {
       </section>
     );
   }
-  return <Painel g={dados} />;
+  return <Painel g={g} cabecalho={nav} carregando={carregando} />;
 }
 
-function Painel({ g }: { g: Gastos }) {
+function Cabecalho({ g, ultimo, carregando, aoMudar }: { g: Gastos; ultimo: string; carregando: boolean; aoMudar: (mes: string) => void }) {
   const [ano, mes] = g.mes.split("-").map(Number);
+  return (
+    <div className="ph">
+      <div>
+        <div className="kick">Meus gastos</div>
+        <h1>
+          {nomeMes(mes)[0].toUpperCase() + nomeMes(mes).slice(1)} de {ano}
+        </h1>
+        <p>
+          {g.notas_lidas
+            ? `Do dia 1 ao dia ${g.ate_dia}, em ${g.notas_lidas} ${g.notas_lidas === 1 ? "nota lida" : "notas lidas"}.`
+            : "Nenhuma nota lida neste mês."}
+        </p>
+      </div>
+      <div className="ph-acts">
+        <div className="mes-nav" role="group" aria-label="Mês">
+          <button type="button" className="icon-btn" onClick={() => aoMudar(somarMes(g.mes, -1))} disabled={carregando} aria-label="Mês anterior">
+            <Icon id="i-chev-l" size={18} />
+          </button>
+          <b aria-live="polite">{carregando ? <span className="spin" /> : `${mesCurto(mes)}/${ano}`}</b>
+          <button type="button" className="icon-btn" onClick={() => aoMudar(somarMes(g.mes, 1))} disabled={carregando || g.mes >= ultimo} aria-label="Próximo mês">
+            <Icon id="i-chev-r" size={18} />
+          </button>
+        </div>
+        <button type="button" className="btn btn-ghost" disabled={!g.notas_lidas} onClick={() => baixar(csvGastos(g), `notinha-gastos-${g.mes}.csv`)}>
+          <Icon id="i-download" size={17} />
+          Exportar CSV
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Painel({ g, cabecalho, carregando }: { g: Gastos; cabecalho: React.ReactNode; carregando: boolean }) {
+  const mes = Number(g.mes.slice(5));
   const mesAnterior = nomeMes(mes === 1 ? 12 : mes - 1);
   const total = toNum(g.total);
   const anterior = toNum(g.total_anterior_mesmo_periodo);
@@ -65,18 +118,8 @@ function Painel({ g }: { g: Gastos }) {
   const precosRef = useRef<HTMLDivElement>(null);
 
   return (
-    <section className="screen" aria-label="Meus gastos">
-      <div className="ph">
-        <div>
-          <div className="kick">Meus gastos</div>
-          <h1>
-            {nomeMes(mes)[0].toUpperCase() + nomeMes(mes).slice(1)} de {ano}
-          </h1>
-          <p>
-            Do dia 1 ao dia {g.ate_dia}, em {g.notas_lidas} {g.notas_lidas === 1 ? "nota lida" : "notas lidas"}.
-          </p>
-        </div>
-      </div>
+    <section className="screen" aria-label="Meus gastos" aria-busy={carregando}>
+      {cabecalho}
 
       <div className="g-top">
         <div className="card">
