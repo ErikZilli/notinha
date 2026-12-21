@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Origem = Literal["xml", "qr", "foto"]
+Origem = Literal["xml", "qr", "foto", "chave"]
 Categoria = Literal["alimentos", "bebidas", "limpeza", "higiene", "hortifruti", "padaria", "outros"]
 Tratamento2027 = Literal["zero", "reduzida", "padrao", "seletivo"]
 
@@ -68,6 +68,7 @@ class Emitente(BaseModel):
     uf: str | None = None
     municipio_ibge: str | None = None
     endereco: str | None = None
+    regime_tributario: str | None = None  # declarado no CNPJ (BrasilAPI), quando houver
 
 
 class Nota(BaseModel):
@@ -75,6 +76,8 @@ class Nota(BaseModel):
     modelo: Literal["55", "65"] | None = None
     chave: str | None = None
     uf: str | None = None
+    numero: str | None = None
+    serie: str | None = None
     emitente: Emitente = Field(default_factory=Emitente)
     data_emissao: datetime | None = None
     itens: list[Item] = Field(default_factory=list)
@@ -124,10 +127,29 @@ class ComparacaoImpostos(BaseModel):
     avisos: list[str] = Field(default_factory=list)
 
 
+class ChaveInfo(BaseModel):
+    """O que a chave de acesso de 44 dígitos revela sozinha."""
+
+    chave: str
+    codigo_uf: str
+    uf: str | None
+    ano_mes: str
+    cnpj: str
+    modelo: str
+    tipo_documento: str
+    serie: str
+    numero: str
+    tipo_emissao: str
+    codigo_numerico: str
+    dv: str
+    dv_valido: bool
+
+
 class NotaProcessada(BaseModel):
     id: int | None = None
     criado_em: datetime | None = None
-    status: Literal["processada", "precisa_webview"]
+    status: Literal["processada", "parcial"]
     ficticia: bool = False
     nota: Nota
     impostos: ComparacaoImpostos | None = None
+    chave_info: "ChaveInfo | None" = None

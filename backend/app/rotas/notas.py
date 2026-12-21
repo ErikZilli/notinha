@@ -1,15 +1,17 @@
 from datetime import datetime
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from decimal import Decimal
 
 from app.auth import Usuario
 from app.contexto import ErroApi, ctx, usuario_atual, usuario_que_grava, validar_regime
 from app.impostos.motor import comparar, premissas_padrao
-from app.models import NotaProcessada
+from app.cnpj import consultar_cnpj
+from app.models import Emitente, Nota, NotaProcessada
+from app.parsers.chave import ChaveInvalida, decodificar_chave
 from app.parsers.nfce_qr import QrInvalido, parse_qr_nfce
 from app.parsers.nfe_xml import NotaInvalida, parse_nfe_xml
 from app.servico import processar
@@ -23,6 +25,14 @@ TAMANHO_MAXIMO_UPLOAD = 5 * 1024 * 1024
 class PedidoQr(BaseModel):
     url: str
     regime: str | None = None
+
+
+class PedidoChave(BaseModel):
+    chave: str
+    regime: str | None = None
+
+
+REGIME_POR_CNPJ = {"LUCRO REAL": "lucro_real", "LUCRO PRESUMIDO": "lucro_presumido"}
 
 
 class NotaResumo(BaseModel):
@@ -120,6 +130,59 @@ async def post_foto(
     except ValueError as exc:
         raise ErroApi(422, "Imagem inválida", f"Não consegui ler a imagem: {exc}.") from exc
     return criado(await processar(c, nota, regime, usuario.id, ficticia=c.provedor.nome == "demo"))
+
+
+@router.post("/chave", status_code=201, response_model=NotaProcessada)
+async def post_chave(request: Request, pedido: PedidoChave, usuario: Usuario = Depends(usuario_atual)) -> JSONResponse:
+    """Decodifica a chave, busca a empresa pelo CNPJ e, se for NFC-e do RS, completa pelo SVRS.
+
+    Completa: 201 e grava (na conta demo não grava). Parcial: 200, sem gravar, com o que a chave revela.
+    """
+    validar_regime(pedido.regime)
+    try:
+        info = decodificar_chave(pedido.chave)
+    except ChaveInvalida as exc:
+        raise ErroApi(422, "Chave inválida", f"Chave de acesso inválida: {exc}.") from exc
+    c = ctx(request)
+    empresa = await consultar_cnpj(info.cnpj, c.http, c.banco)
+    regime = pedido.regime or REGIME_POR_CNPJ.get((empresa.regime_tributario or "").upper() if empresa else "")
+    avisos = [] if empresa else ["Não consegui buscar a empresa pelo CNPJ agora (BrasilAPI)."]
+
+    if info.modelo == "65" and info.uf == "RS":
+        qr = parse_qr_nfce(f"https://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p={info.chave}|3|1")
+        try:
+            nota = await buscar_nfce_svrs(qr, c.http)
+        except ErroSefaz as exc:
+            avisos.append(f"A consulta do SVRS falhou ({exc}).")
+        else:
+            nota.numero, nota.serie = info.numero, info.serie
+            nota.avisos.extend(avisos)
+            if empresa:
+                nota.emitente.municipio_ibge = nota.emitente.municipio_ibge or empresa.municipio_ibge
+                nota.emitente.regime_tributario = empresa.regime_tributario
+            registro = await processar(c, nota, regime, None if usuario.demo else usuario.id)
+            registro = registro.model_copy(update={"chave_info": info})
+            corpo = registro.model_dump(mode="json")
+            if registro.id is None:
+                return JSONResponse(corpo, status_code=200)
+            return JSONResponse(corpo, status_code=201, headers={"Location": f"/notas/{registro.id}"})
+
+    avisos.append(
+        f"A chave mostra uma {info.tipo_documento} de {info.uf or info.codigo_uf} emitida em "
+        f"{info.ano_mes[5:]}/{info.ano_mes[:4]}. Os itens só aparecem com a foto do cupom ou o XML: envie um dos dois."
+    )
+    nota = Nota(
+        origem="chave", modelo=info.modelo if info.modelo in ("55", "65") else None, chave=info.chave,
+        uf=info.uf, numero=info.numero, serie=info.serie, avisos=avisos,
+        emitente=Emitente(
+            cnpj=info.cnpj, nome=empresa.nome if empresa else None, uf=empresa.uf if empresa else info.uf,
+            municipio_ibge=empresa.municipio_ibge if empresa else None,
+            endereco=empresa.endereco if empresa else None,
+            regime_tributario=empresa.regime_tributario if empresa else None,
+        ),
+    )
+    parcial = NotaProcessada(status="parcial", nota=nota, chave_info=info)
+    return JSONResponse(parcial.model_dump(mode="json"), status_code=200)
 
 
 @router.post("/exemplo", response_model=NotaProcessada)

@@ -1,0 +1,76 @@
+{
+ "cnpj": "00000000000191",
+ "razao_social": "BANCO DO BRASIL SA",
+ "nome_fantasia": "DIRECAO GERAL",
+ "descricao_tipo_de_logradouro": "QUADRA",
+ "logradouro": "SAUN QUADRA 5 BLOCO B TORRE I, II, III",
+ "numero": "SN",
+ "complemento": "ANDAR T I SL S101 A S1602 T II SL C101 A C1602 TIII SL N101 A N1602",
+ "bairro": "ASA NORTE",
+ "municipio": "BRASILIA",
+ "uf": "DF",
+ "cep": "70040912",
+ "codigo_municipio_ibge": 5300108,
+ "descricao_situacao_cadastral": "ATIVA",
+ "cnae_fiscal": 6422100,
+ "cnae_fiscal_descricao": "Bancos múltiplos, com carteira comercial",
+ "opcao_pelo_simples": false,
+ "opcao_pelo_mei": false,
+ "regime_tributario": [
+  {
+   "ano": 2016,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2017,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2018,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2019,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2020,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2021,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2022,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2023,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  },
+  {
+   "ano": 2024,
+   "cnpj_da_scp": null,
+   "forma_de_tributacao": "LUCRO REAL",
+   "quantidade_de_escrituracoes": 1
+  }
+ ],
+ "porte": "DEMAIS"
+}
