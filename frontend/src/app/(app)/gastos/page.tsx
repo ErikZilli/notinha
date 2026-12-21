@@ -62,7 +62,6 @@ function Painel({ g }: { g: Gastos }) {
   const [inteiro, centavos] = num(total).split(",");
   const cats = [...g.categorias].sort((a, b) => toNum(b.total) - toNum(a.total));
   const maior = cats[0];
-  const [avisar, setAvisar] = useState(false);
   const precosRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -129,14 +128,19 @@ function Painel({ g }: { g: Gastos }) {
               "Leia mais algumas notas e eu aponto o que subiu, o que baixou e o que muda com a reforma."
             )}
           </div>
-          <div className="ai-acts">
-            <button type="button" onClick={() => precosRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-              Ver o histórico
-            </button>
-            <button type="button" aria-pressed={avisar} onClick={() => setAvisar((v) => !v)}>
-              {avisar ? "Aviso ligado" : "Avisar quando baixar"}
-            </button>
-          </div>
+          {g.precos.length > 0 && (
+            <div className="ai-acts">
+              <button
+                type="button"
+                onClick={() => {
+                  precosRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  precosRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                Ver o histórico de preços
+              </button>
+            </div>
+          )}
           <div className="mini">
             {maior && (
               <div>
@@ -167,7 +171,7 @@ function Painel({ g }: { g: Gastos }) {
       </div>
 
       <div className="g-bot">
-        <div className="card" ref={precosRef}>
+        <div className="card" ref={precosRef} tabIndex={-1} aria-label="Preço do mesmo produto">
           <div className="card-t">
             <h2>Preço do mesmo produto</h2>
             <span className="s">{faixaMeses(g)}, nas suas compras</span>
