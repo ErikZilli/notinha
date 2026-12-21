@@ -57,7 +57,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="avatar">{iniciais(sessao.usuario.nome)}</div>
                 <div>
                   <b>{sessao.usuario.nome}</b>
-                  <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+                  <span>{sessao.usuario.demo ? "só leitura" : sessao.usuario.email}</span>
                 </div>
                 <button type="button" className="icon-btn" onClick={sair} aria-label="Sair">
                   <Icon id="i-logout" size={17} />
@@ -83,7 +83,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 {menu && (
                   <div className="acc-menu">
                     <b>{sessao.usuario.nome}</b>
-                    <span>{sessao.usuario.demo ? "conta de demonstração" : sessao.usuario.email}</span>
+                    <span>{sessao.usuario.demo ? "só leitura" : sessao.usuario.email}</span>
                     <button type="button" className="btn btn-ghost" onClick={sair}>
                       <Icon id="i-logout" size={16} />
                       Sair
