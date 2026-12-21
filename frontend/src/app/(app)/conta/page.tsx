@@ -236,6 +236,7 @@ function TrocarSenha({ sessao, demo, conta }: { sessao: Sessao; demo: boolean; c
           {enviando && <span className="spin spin-w" />}
           Trocar senha
         </button>
+        <p className="sem-recuperacao">Esqueceu a senha? Nesta versão de demonstração não há recuperação por e-mail.</p>
       </fieldset>
     </form>
   );

@@ -35,6 +35,7 @@ test("conta demo: tudo desabilitado, com a explicação", async ({ page, isMobil
   await expect(c.getByLabel("Nome")).toBeDisabled();
   await expect(c.getByLabel("Senha atual")).toBeDisabled();
   await expect(c.getByRole("button", { name: "Excluir conta e notas" })).toBeDisabled();
+  await expect(c.getByText("Esqueceu a senha? Nesta versão de demonstração não há recuperação por e-mail.")).toBeVisible();
 });
 
 test("editar nome e e-mail, trocar senha e excluir a conta", async ({ page, isMobile }) => {
