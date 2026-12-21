@@ -15,6 +15,8 @@ async function cadastrarELer(page: Page) {
 async function lerXml(page: Page) {
   await page.goto("/ler");
   await page.locator("#arq-xml").setInputFiles({ name: "nota.xml", mimeType: "text/xml", buffer: Buffer.from("<nfeProc/>") });
+  // o palco anima o cupom de exemplo enquanto espera: "Pronto." sozinho não prova que a leitura voltou
+  await expect(page.getByText("nota.xml", { exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("heading", { name: /Pronto\./ })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: "Ver resultado" }).click();
   await expect(page).toHaveURL(/\/resultado$/);

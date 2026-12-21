@@ -128,8 +128,16 @@ export default function MinhasNotas() {
   }
 
   // exclusão pendente: sai de vez ao sair da tela (o Activity do Next roda a limpeza ao esconder)
+  // e ao recarregar ou fechar a aba (pagehide; o DELETE usa keepalive e termina depois da página)
   const aoSair = useEffectEvent(() => confirmarPendente());
-  useEffect(() => () => aoSair(), []);
+  useEffect(() => {
+    const f = () => aoSair();
+    window.addEventListener("pagehide", f);
+    return () => {
+      window.removeEventListener("pagehide", f);
+      aoSair();
+    };
+  }, []);
 
   function excluir(n: NotaResumo) {
     confirmarPendente();

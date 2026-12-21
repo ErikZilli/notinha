@@ -9,6 +9,24 @@ async function irParaNotas(page: Page, isMobile: boolean) {
   await expect(page).toHaveURL(/\/notas$/);
 }
 
+async function cadastrar(page: Page) {
+  await page.goto("/entrar");
+  const e = page.locator("main.auth");
+  await e.getByLabel("Nome").fill("Pessoa Notas");
+  await e.getByLabel("E-mail").fill(`notas-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@exemplo.com`);
+  await e.getByLabel("Senha").fill("uma-senha-boa-9");
+  await e.getByRole("button", { name: "Criar conta", exact: true }).last().click();
+  await expect(page).toHaveURL(/\/ler$/);
+}
+
+async function lerUmaNota(page: Page) {
+  await page.goto("/ler");
+  await page.locator("#arq-xml").setInputFiles({ name: "nota.xml", mimeType: "text/xml", buffer: Buffer.from("<nfeProc/>") });
+  // o palco anima o cupom de exemplo enquanto espera: "Pronto." sozinho não prova que a leitura voltou
+  await expect(page.getByText("nota.xml", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("heading", { name: /Pronto\./ })).toBeVisible({ timeout: 20000 });
+}
+
 test("minhas notas: lista, busca, abre e exclui", async ({ page, isMobile }) => {
   await page.goto("/entrar");
   const e = page.locator("main.auth");
@@ -24,6 +42,8 @@ test("minhas notas: lista, busca, abre e exclui", async ({ page, isMobile }) => 
   // lê uma nota (no mock, qualquer XML vira o cupom de exemplo)
   await page.goto("/ler");
   await page.locator("#arq-xml").setInputFiles({ name: "nota.xml", mimeType: "text/xml", buffer: Buffer.from("<nfeProc/>") });
+  // o palco anima o cupom de exemplo enquanto espera: "Pronto." sozinho não prova que a leitura voltou
+  await expect(page.getByText("nota.xml", { exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("heading", { name: /Pronto\./ })).toBeVisible({ timeout: 20000 });
 
   await irParaNotas(page, isMobile);
@@ -54,6 +74,18 @@ test("minhas notas: lista, busca, abre e exclui", async ({ page, isMobile }) => 
   await expect(toast).toBeVisible();
   // passado o prazo, a exclusão vai para o servidor: recarregar mostra a lista vazia
   await expect(toast).toBeHidden({ timeout: 10_000 });
+  await page.reload();
+  await expect(tela(page).getByText("Você ainda não leu nenhuma nota")).toBeVisible();
+});
+
+test("excluir e recarregar antes do prazo: a exclusão não se perde", async ({ page, isMobile }) => {
+  await cadastrar(page);
+  await lerUmaNota(page);
+  await irParaNotas(page, isMobile);
+  const t = tela(page);
+  await expect(t.getByRole("heading", { name: "1 nota" })).toBeVisible();
+  await t.getByRole("button", { name: /^Excluir a nota de / }).click();
+  await expect(page.getByRole("status").filter({ hasText: "excluída" })).toBeVisible();
   await page.reload();
   await expect(tela(page).getByText("Você ainda não leu nenhuma nota")).toBeVisible();
 });

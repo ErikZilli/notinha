@@ -101,6 +101,7 @@ for (const w of larguras) {
   // corrigir item numa nota da conta
   await p2.goto(`http://localhost:${PORTA}/ler`);
   await p2.locator("#arq-xml").setInputFiles({ name: "nota.xml", mimeType: "text/xml", buffer: Buffer.from("<nfeProc/>") });
+  await p2.getByText("nota.xml", { exact: true }).waitFor({ timeout: 20000 });
   await p2.getByRole("heading", { name: /Pronto\./ }).waitFor({ timeout: 20000 });
   if (w < 500) await foto(p2, `app-ler-camera-${w}`);
   await p2.getByRole("button", { name: "Ver resultado" }).click();

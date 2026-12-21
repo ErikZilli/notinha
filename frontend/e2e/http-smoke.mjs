@@ -46,6 +46,10 @@ for (const w of [1440, 390]) {
   await p.waitForTimeout(1200);
   passo(`forno: selo origem "${await r.locator(".r-head .chip").innerText()}", selos ${JSON.stringify(await r.locator("table .chip").allInnerTexts())}`);
   passo(`forno: ${await r.locator(".diff").innerText()}`);
+  passo(`forno: cabeçalho "${await r.locator(".r-head p").innerText()}"`);
+  passo(`forno: categorias ${JSON.stringify((await r.locator(".split-l > div").allInnerTexts()).map((t) => t.replace(/\n/g, " ")))}`);
+  passo(`forno: ${await r.locator(".fora-exp").innerText()}`);
+  passo(`forno: premissas ${JSON.stringify(await r.locator(".prem li").allInnerTexts())}`);
   await p.screenshot({ path: `${out}/http-forno-${w}.png`, fullPage: true });
   // corrigir item pelo PATCH, com NCM da tabela oficial
   await r.getByRole("button", { name: /^Corrigir / }).first().click();
