@@ -15,6 +15,18 @@
   "serie": "1",
   "homologacao": false,
   "total": "347.28",
+  "composicao_total": {
+   "produtos": "294.64",
+   "frete": "52.64",
+   "seguro": "0.00",
+   "outros": "0.00",
+   "ipi": "0.00",
+   "st": "0.00",
+   "desconto": "0.00",
+   "total": "347.28",
+   "diferenca": "52.64",
+   "explicacao": "O total inclui frete de R$ 52,64, que não está nos itens."
+  },
   "qtd_itens": 6,
   "itens": [
    {
@@ -89,6 +101,18 @@
   "serie": "3",
   "homologacao": false,
   "total": "64237.04",
+  "composicao_total": {
+   "produtos": "56640.02",
+   "frete": "7597.02",
+   "seguro": "0.00",
+   "outros": "0.00",
+   "ipi": "0.00",
+   "st": "0.00",
+   "desconto": "0.00",
+   "total": "64237.04",
+   "diferenca": "7597.02",
+   "explicacao": "O total inclui frete de R$ 7.597,02, que não está nos itens."
+  },
   "qtd_itens": 2,
   "itens": [
    {
@@ -127,6 +151,18 @@
   "serie": "1",
   "homologacao": true,
   "total": "100.00",
+  "composicao_total": {
+   "produtos": "100.00",
+   "frete": "0.00",
+   "seguro": "0.00",
+   "outros": "0.00",
+   "ipi": "0.00",
+   "st": "0.00",
+   "desconto": "0.00",
+   "total": "100.00",
+   "diferenca": "0.00",
+   "explicacao": null
+  },
   "qtd_itens": 1,
   "itens": [
    {

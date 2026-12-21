@@ -6,7 +6,7 @@ import { r2 } from "@/lib/format";
 import dados from "./exemplos-publicos.json";
 import { ALIQUOTA } from "./fixtures";
 import { motivoMock } from "./mock-motivos";
-import type { Categoria, ExemploPublico, ImpostoItem, Item, NotaResultado, Regime, Tratamento2027 } from "./types";
+import type { Categoria, ComposicaoTotal, ExemploPublico, ImpostoItem, Item, NotaResultado, Regime, Tratamento2027 } from "./types";
 
 interface ItemBruto {
   descricao: string;
@@ -18,6 +18,7 @@ interface ItemBruto {
   valor_total: string;
 }
 interface ExemploBruto extends ExemploPublico {
+  composicao_total: ComposicaoTotal | null;
   cnpj: string | null;
   data_emissao: string | null;
   chave: string | null;
@@ -83,6 +84,7 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
       ncm: i.ncm,
       tratamento_2027: trat,
       motivo_2027: motivo,
+      fonte_hoje: exportacao ? "nota" : "premissa",
       hoje: (exportacao ? 0 : cesta ? 0 : r2(v * taxa)).toFixed(2),
       cbs: (zero ? 0 : r2(v * 0.104)).toFixed(2),
       ibs: (zero ? 0 : r2(v * 0.001)).toFixed(2),
@@ -114,6 +116,8 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
       data_emissao: e.data_emissao,
       itens,
       total: e.total ?? null,
+      soma_itens: r2(e.itens.reduce((t, i) => t + Number(i.valor_total), 0)).toFixed(2),
+      composicao_total: e.composicao_total,
       avisos: [`Exemplo público: ${e.fonte}.`],
     },
     impostos: {

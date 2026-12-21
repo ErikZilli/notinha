@@ -173,6 +173,7 @@ function gastosDaConta(conta: ContaMock | undefined, mes?: string): Gastos {
     total: total.toFixed(2),
     imposto_federal_estimado: r2(notas.reduce((s, n) => s + Number(n.impostos?.total_hoje ?? 0), 0)).toFixed(2),
     categorias: [...porCat].map(([categoria, t]) => ({ categoria: categoria as Gastos["categorias"][number]["categoria"], total: t.toFixed(2), variacao_pct: "0" })),
+    fora_dos_itens: r2(total - [...porCat.values()].reduce((s, v) => s + v, 0)).toFixed(2),
   };
 }
 
@@ -330,7 +331,7 @@ export const mockApi: NotinhaApi = {
   },
 
   async excluirNota(token, id) {
-    await espera(150);
+    // grava antes da espera simulada, como um servidor que já recebeu o pedido: recarregar a página não desfaz
     const { conta, db } = exigirEscrita(token);
     const antes = conta!.notas.length;
     conta!.notas = conta!.notas.filter((n) => n !== String(id));
@@ -338,6 +339,7 @@ export const mockApi: NotinhaApi = {
     delete conta!.datas?.[String(id)];
     delete conta!.correcoes?.[String(id)];
     gravarDb(db);
+    await espera(150);
   },
 
   async obterNota(token, idBruto, regime: Regime = "lucro_real") {

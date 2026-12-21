@@ -99,7 +99,26 @@ export interface Nota {
   data_emissao?: string | null;
   itens: Item[];
   total?: Decimal | null;
+  /** soma dos itens (o total pode ter frete, IPI, ST e desconto a mais) */
+  soma_itens?: Decimal | null;
+  /** só NF-e com ICMSTot: como o total se forma a partir dos itens */
+  composicao_total?: ComposicaoTotal | null;
   avisos: string[];
+}
+
+export interface ComposicaoTotal {
+  produtos: Decimal;
+  frete: Decimal;
+  seguro: Decimal;
+  outros: Decimal;
+  ipi: Decimal;
+  st: Decimal;
+  desconto: Decimal;
+  total: Decimal;
+  /** total menos a soma dos itens */
+  diferenca: Decimal;
+  /** null quando o total é a soma dos itens */
+  explicacao: string | null;
 }
 
 export interface Premissas {
@@ -119,6 +138,8 @@ export interface ImpostoItem {
   fonte_classificacao?: FonteClassificacao | null;
   ncm?: string | null;
   c_class_trib?: string | null;
+  /** "nota": PIS/Cofins de hoje veio da própria NF-e; "premissa": calculado pelo regime */
+  fonte_hoje?: "nota" | "premissa" | null;
   hoje?: Decimal | null;
   cbs?: Decimal | null;
   ibs?: Decimal | null;
@@ -247,6 +268,8 @@ export interface Gastos {
   imposto_federal_estimado: Decimal;
   acumulado: { atual: PontoDia[]; anterior: PontoDia[] };
   categorias: { categoria: Categoria; total: Decimal; variacao_pct: Decimal }[];
+  /** frete, IPI, ST e outras despesas menos desconto: categorias + fora_dos_itens = total */
+  fora_dos_itens?: Decimal;
   precos: { produto: string; categoria: Categoria; historico: { mes: string; preco: Decimal }[] }[];
   ultimas_notas: NotaResumo[];
   dica: { titulo: string; texto: string } | null;

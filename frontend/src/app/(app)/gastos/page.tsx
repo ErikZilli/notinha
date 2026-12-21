@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CatIcon, Icon } from "@/components/Icons";
 import { api, ApiError, type Gastos } from "@/lib/api";
-import { CATEGORIAS, brl, mesCurto, mesesNoTexto, nomeMes, nomeProduto, num, partesData, pct, toNum } from "@/lib/format";
+import { CATEGORIAS, brl, mesCurto, mesesNoTexto, nomeMes, nomeProduto, num, partesData, pct, r2, toNum } from "@/lib/format";
 import { baixar, csvGastos } from "@/lib/csv";
 import { somarMes } from "@/lib/periodo";
 import { useSessao } from "@/lib/sessao";
@@ -343,6 +343,8 @@ function Grafico({ g, mes }: { g: Gastos; mes: number }) {
 
 function Aneis({ g, total }: { g: Gastos; total: number }) {
   const C = 2 * Math.PI * 34;
+  // frete, IPI e ST menos desconto: está no total do mês, mas em nenhum item
+  const fora = r2(toNum(g.fora_dos_itens ?? "0"));
   const [cheio, setCheio] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setCheio(true), 60);
@@ -375,6 +377,22 @@ function Aneis({ g, total }: { g: Gastos; total: number }) {
           </div>
         );
       })}
+      {fora !== 0 && (
+        <div className="ring" key="fora">
+          <div className="ring-g">
+            <svg viewBox="0 0 76 76" aria-hidden="true">
+              <circle className="bgc" cx="38" cy="38" r="34" />
+              <circle className="fg" cx="38" cy="38" r="34" stroke="var(--faint)" strokeDasharray={C} strokeDashoffset={cheio ? C * (1 - Math.abs(fora) / (total || 1)) : C} />
+            </svg>
+            <div className="ci" style={{ background: "var(--faint)" }}>
+              <Icon id="i-receipt" />
+            </div>
+          </div>
+          <span>{fora > 0 ? "Frete e outros" : "Descontos"}</span>
+          <b>{fora > 0 ? brl(fora) : `- ${brl(-fora)}`}</b>
+          <small className="fora-s">fora dos itens</small>
+        </div>
+      )}
     </div>
   );
 }

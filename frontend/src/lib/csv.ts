@@ -67,6 +67,8 @@ export function csvGastos(g: Gastos): Blob {
     ["resumo", "imposto_federal_estimado", dec(g.imposto_federal_estimado), ""],
   ];
   for (const c of g.categorias) L.push(["categoria", CATEGORIAS[c.categoria]?.nome ?? c.categoria, dec(c.total), `variação ${dec(c.variacao_pct)}%`]);
+  // categorias + fora_dos_itens = total
+  if (g.fora_dos_itens && Number(g.fora_dos_itens) !== 0) L.push(["categoria", "Frete e outros", dec(g.fora_dos_itens), "fora dos itens: frete, IPI e ST menos desconto"]);
   for (const p of g.acumulado.atual) L.push(["acumulado_dia", p.dia, dec(p.valor), ""]);
   for (const p of g.precos) for (const h of p.historico) L.push(["preco", p.produto, dec(h.preco), h.mes]);
   return montarCsv(L);

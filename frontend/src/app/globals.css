@@ -623,3 +623,8 @@ fieldset:disabled input{background:var(--line-2);color:var(--faint);box-shadow:n
 /* selos longos (ex.: "exportação, imune") quebram dentro da célula para a coluna de valor caber */
 .tbl .chip{white-space:normal;line-height:1.25;max-width:120px}
 .tbl td:first-child{min-width:180px}
+/* frete, IPI, ST e desconto: no total, mas em nenhum item */
+.split i.split-fora{background:repeating-linear-gradient(135deg,#c3c9d8 0 4px,#dfe3ec 4px 8px)}
+.split-l .fora-ic{background:#9aa3b8}
+.fora-exp{margin:12px 0 0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.ring small.fora-s{color:var(--faint)}

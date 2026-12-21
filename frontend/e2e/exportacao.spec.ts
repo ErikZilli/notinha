@@ -45,6 +45,15 @@ test("exportação: selo do motivo, exemplo público e sem imposto nos dois caso
   await expect(diff).not.toContainText("%");
   await expect(tela.locator(".prem")).toContainText("Venda para o exterior: imune a CBS e IBS.");
   await semQuebra(page);
+
+  // o frete está no total, mas em nenhum item: aparece como linha própria em Por categoria
+  await expect(tela.getByRole("heading", { name: /FORNOS LTDA/ }).locator("..")).toContainText("NF-e 29248");
+  const cat = tela.locator(".split-l");
+  await expect(cat.locator("div").filter({ hasText: "Outros" }).first()).toContainText("88%");
+  await expect(cat.locator(".fora")).toContainText("Frete e outros12%R$ 7.597,02");
+  await expect(tela.getByRole("group", { name: "Regime da loja" })).toHaveCount(0);
+  await expect(tela.locator(".tx").first()).toContainText("valores da própria nota");
+  await expect(tela.locator(".fora-exp")).toHaveText("O total inclui frete de R$ 7.597,02, que não está nos itens.");
 });
 
 test("valores grandes (6 dígitos ou mais) não quebram linha", async ({ page }) => {

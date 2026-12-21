@@ -49,6 +49,31 @@ def texto(raiz, nome):
     return e.text if e is not None else None
 
 
+ROTULOS = {"frete": "frete", "seguro": "seguro", "outros": "outras despesas", "ipi": "IPI", "st": "ICMS-ST"}
+CAMPOS = {"produtos": "vProd", "frete": "vFrete", "seguro": "vSeg", "outros": "vOutro", "ipi": "vIPI", "st": "vST", "desconto": "vDesc", "total": "vNF"}
+
+
+def brl(v: float) -> str:
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def composicao(r) -> dict | None:
+    """Mesma regra do backend (app/parsers/nfe_xml.py): como o vNF se forma a partir do vProd."""
+    tot = primeiro(r, "ICMSTot")
+    if tot is None or texto(tot, "vProd") is None or texto(tot, "vNF") is None:
+        return None
+    c = {k: float(texto(tot, tag) or 0) for k, tag in CAMPOS.items()}
+    dif = round(c["total"] - c["produtos"], 2)
+    explicacao = None
+    if dif:
+        partes = [f"{rot} de {brl(c[k])}" for k, rot in ROTULOS.items() if c[k] > 0]
+        if c["desconto"] > 0:
+            partes.append(f"desconto de {brl(c['desconto'])}")
+        explicacao = (f"O total inclui {' e '.join(partes)}, que não está nos itens." if partes
+                      else f"O total difere da soma dos itens em {brl(dif)}.")
+    return {**{k: f"{v:.2f}" for k, v in c.items()}, "diferenca": f"{dif:.2f}", "explicacao": explicacao}
+
+
 def ler(arq: Path, meta: dict) -> dict:
     r = ET.parse(arq).getroot()
     emit = primeiro(r, "emit")
@@ -74,6 +99,7 @@ def ler(arq: Path, meta: dict) -> dict:
         "serie": texto(r, "serie"),
         "homologacao": texto(r, "tpAmb") == "2",
         "total": texto(r, "vNF"),
+        "composicao_total": composicao(r),
         "qtd_itens": len(itens),
         "itens": itens,
     }

@@ -63,6 +63,10 @@ function ResultadoNota({ resultado, token, demo }: { resultado: NotaResultado; t
   const notaId = resultado.id;
   const total = totalDaNota(resultado, itens);
   const cats = porCategoria(itens);
+  // frete, IPI, ST e desconto: estão no total, mas em nenhum item
+  const comp = resultado.nota.composicao_total;
+  const somaItens = cats.reduce((t, [, v]) => t + v, 0);
+  const fora = r2(comp ? toNum(comp.diferenca) : total - somaItens);
   const totalAnimado = useCountTo(total, 700);
   const loja = resultado.nota.emitente.nome ?? "Loja";
 
@@ -177,6 +181,7 @@ function ResultadoNota({ resultado, token, demo }: { resultado: NotaResultado; t
               {cats.map(([c, v]) => (
                 <i key={c} style={{ width: `${(v / total) * 100}%`, background: CATEGORIAS[c].cor }} />
               ))}
+              {fora > 0 && <i className="split-fora" style={{ width: `${(fora / total) * 100}%` }} />}
             </div>
             <div className="split-l">
               {cats.map(([c, v]) => (
@@ -189,7 +194,20 @@ function ResultadoNota({ resultado, token, demo }: { resultado: NotaResultado; t
                   <b>{brl(r2(v))}</b>
                 </div>
               ))}
+              {fora !== 0 && (
+                <div className="fora">
+                  <div className="cat-ic fora-ic">
+                    <Icon id="i-receipt" />
+                  </div>
+                  <span style={{ margin: 0, color: "var(--text)", fontSize: "13.5px", fontWeight: 600 }}>
+                    {fora > 0 ? "Frete e outros" : "Descontos"}
+                    <span>{pct((Math.abs(fora) / total) * 100, 0)}</span>
+                  </span>
+                  <b>{fora > 0 ? brl(fora) : `- ${brl(-fora)}`}</b>
+                </div>
+              )}
             </div>
+            {fora !== 0 && <p className="fora-exp">{comp?.explicacao ?? "O total da nota inclui valores que não estão nos itens."}</p>}
           </div>
         </div>
       </div>
@@ -305,6 +323,8 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
     if (!m || m.codigo === "padrao" || m.codigo === "seletivo") continue;
     porMotivo.set(m.codigo, { detalhe: m.detalhe, itens: [...(porMotivo.get(m.codigo)?.itens ?? []), i] });
   }
+  const calculados = imp.itens.filter((i) => i.hoje != null);
+  const hojeDaNota = calculados.length > 0 && calculados.every((i) => i.fonte_hoje === "nota");
   const motivoGeral = imp.motivo_sem_imposto ?? (porMotivo.size === 1 ? [...porMotivo.values()][0].detalhe : null);
 
   async function trocarRegime(r: Regime) {
@@ -336,7 +356,7 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
         <div className="tx">
           <span>Hoje (PIS/Cofins)</span>
           {semConta ? <b data-testid="imposto-hoje" className="tx-sem">sem cálculo</b> : <Valor data-testid="imposto-hoje" texto={brl(hoje)} />}
-          <small>{pct(aliq, 2)} nos itens tributados</small>
+          <small>{hojeDaNota ? "valores da própria nota" : `${pct(aliq, 2)} nos itens tributados`}</small>
         </div>
         <div className="tx y27">
           <span>2027 (CBS + IBS)</span>
@@ -382,13 +402,16 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
           )}
         </span>
       </div>
-      <div className="seg" role="group" aria-label="Regime da loja">
-        {REGIMES.map((r) => (
-          <button key={r.id} type="button" aria-pressed={regime === r.id} disabled={mudando} onClick={() => trocarRegime(r.id)}>
-            {r.nome}
-          </button>
-        ))}
-      </div>
+      {/* com o PIS/Cofins vindo da própria nota, o regime não muda a conta */}
+      {!hojeDaNota && (
+        <div className="seg" role="group" aria-label="Regime da loja">
+          {REGIMES.map((r) => (
+            <button key={r.id} type="button" aria-pressed={regime === r.id} disabled={mudando} onClick={() => trocarRegime(r.id)}>
+              {r.nome}
+            </button>
+          ))}
+        </div>
+      )}
       {erro && (
         <p className="txt-warn" role="alert">
           {erro}
@@ -404,7 +427,8 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
         )}
         <li>
           <span>
-            <b>Hoje:</b> PIS/Cofins de {pct(aliq, 2)} sobre o valor do item.{semHoje && ` ${semHoje} já ${qtdSemHoje > 1 ? "saem" : "sai"} sem PIS/Cofins.`}
+            <b>Hoje:</b> {hojeDaNota ? "PIS/Cofins como veio na própria nota." : `PIS/Cofins de ${pct(aliq, 2)} sobre o valor do item.`}
+            {semHoje && ` ${semHoje} já ${qtdSemHoje > 1 ? "saem" : "sai"} sem PIS/Cofins.`}
           </span>
         </li>
         <li>
