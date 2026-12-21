@@ -4,7 +4,8 @@ from decimal import Decimal, InvalidOperation
 
 from lxml import etree
 
-from app.models import Emitente, IbsCbs, Item, Nota
+from app.formato import brl
+from app.models import ComposicaoTotal, Emitente, IbsCbs, Item, Nota
 
 # Tabela de cUF (IBGE) para sigla.
 UF_POR_CODIGO = {
@@ -122,6 +123,28 @@ def _item(det: etree._Element) -> Item:
     )
 
 
+_ROTULOS_TOTAL = {"frete": "frete", "seguro": "seguro", "outros": "outras despesas", "ipi": "IPI", "st": "ICMS-ST"}
+
+
+def _composicao(tot: etree._Element | None) -> ComposicaoTotal | None:
+    if tot is None or _dec(tot, "vProd") is None or _dec(tot, "vNF") is None:
+        return None
+    z = Decimal("0")
+    c = ComposicaoTotal(
+        produtos=_dec(tot, "vProd") or z, frete=_dec(tot, "vFrete") or z, seguro=_dec(tot, "vSeg") or z,
+        outros=_dec(tot, "vOutro") or z, ipi=_dec(tot, "vIPI") or z, st=_dec(tot, "vST") or z,
+        desconto=_dec(tot, "vDesc") or z, total=_dec(tot, "vNF") or z,
+    )
+    c.diferenca = c.total - c.produtos
+    if c.diferenca != z:
+        partes = [f"{rot} de {brl(getattr(c, campo))}" for campo, rot in _ROTULOS_TOTAL.items() if getattr(c, campo) > z]
+        if c.desconto > z:
+            partes.append(f"desconto de {brl(c.desconto)}")
+        c.explicacao = (f"O total inclui {' e '.join(partes)}, que não está nos itens." if partes
+                        else f"O total difere da soma dos itens em {brl(c.diferenca)}.")
+    return c
+
+
 def parse_nfe_xml(conteudo: bytes) -> Nota:
     """Lê nfeProc, NFe, enviNFe ou infNFe e devolve a Nota normalizada."""
     if not conteudo or not conteudo.strip():
@@ -166,7 +189,10 @@ def parse_nfe_xml(conteudo: bytes) -> Nota:
         ),
         data_emissao=datetime.fromisoformat(dh) if dh else None,
         itens=[_item(d) for d in dets],
+        numero=_texto(ide, "nNF"),
+        serie=_texto(ide, "serie"),
         total=_dec(inf, "total", "ICMSTot", "vNF"),
         desconto=_dec(inf, "total", "ICMSTot", "vDesc"),
+        composicao_total=_composicao(_caminho(inf, "total", "ICMSTot")),
         tributos_aproximados=_dec(inf, "total", "ICMSTot", "vTotTrib"),
     )

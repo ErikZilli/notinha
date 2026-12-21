@@ -103,3 +103,35 @@ def test_origem_das_notas(tmp_path, fixture_bytes):
         xml = c.post("/notas/xml", headers=h, files={"arquivo": ("n.xml", fixture_bytes("nfe/nfe_com_ibscbs_receita.xml"),
                                                                  "application/xml")}).json()
         assert (xml["origem"], xml["ficticia"]) == ("usuario", False)
+
+
+def test_nfe_traz_numero_serie_e_composicao_do_total(fixture_bytes):
+    nota = parse_nfe_xml(fixture_bytes("nfe/nfe_sc_exportacao_nfelib.xml"))
+    assert (nota.numero, nota.serie) == ("29248", "3")
+    assert nota.soma_itens == Decimal("56640.02")
+    c = nota.composicao_total
+    assert c.produtos == Decimal("56640.02") and c.frete == Decimal("7597.02") and c.total == Decimal("64237.04")
+    assert c.diferenca == Decimal("7597.02")
+    assert c.explicacao == "O total inclui frete de R$ 7.597,02, que não está nos itens."
+
+
+def test_composicao_sem_diferenca_nao_explica(fixture_bytes):
+    nota = parse_nfe_xml(fixture_bytes("nfe/nfe_com_ibscbs_receita.xml"))
+    assert nota.composicao_total is None or nota.composicao_total.explicacao is None
+
+
+async def test_notas_das_premissas_dependem_dos_itens(settings, fixture_bytes):
+    nota = parse_nfe_xml(fixture_bytes("nfe/nfe_sc_exportacao_nfelib.xml"))
+    for item in nota.itens:
+        item.classificacao = await ClassificadorPorNcm(Validador()).classificar(item.ncm, item.cfop)
+    notas = (await comparar(nota, CalcFalsa(), premissas_padrao(settings))).premissas.notas
+    assert not any("Cesta básica" in n for n in notas)
+    assert not any("por IA" in n for n in notas)
+    assert not any("9.25" in n for n in notas)
+    assert any("Exportação" in n for n in notas)
+    arroz = Item(numero=1, descricao="ARROZ", ncm="10063021", valor_total=Decimal("10"))
+    arroz.classificacao = (await ClassificadorPorNcm(Validador()).classificar("10063021")).model_copy(
+        update={"c_class_trib": "200003", "cst_ibscbs": "200", "fonte": "ia"})
+    notas = (await comparar(Nota(origem="foto", itens=[arroz]), CalcFalsa(), premissas_padrao(settings))).premissas.notas
+    assert any("Cesta básica" in n for n in notas) and any("por IA" in n for n in notas)
+    assert any("9,25%" in n for n in notas)

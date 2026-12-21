@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 Origem = Literal["xml", "qr", "foto", "chave"]
 Categoria = Literal["alimentos", "bebidas", "limpeza", "higiene", "hortifruti", "padaria", "outros"]
@@ -96,6 +96,21 @@ class DadosServico(BaseModel):
     ibs_informado: Decimal | None = None
 
 
+class ComposicaoTotal(BaseModel):
+    """Como o total da NF-e (vNF) se forma a partir dos itens (vProd)."""
+
+    produtos: Decimal
+    frete: Decimal = Decimal("0")
+    seguro: Decimal = Decimal("0")
+    outros: Decimal = Decimal("0")
+    ipi: Decimal = Decimal("0")
+    st: Decimal = Decimal("0")
+    desconto: Decimal = Decimal("0")
+    total: Decimal
+    diferenca: Decimal = Decimal("0")  # total - soma dos itens
+    explicacao: str | None = None
+
+
 class Emitente(BaseModel):
     cnpj: str | None = None
     nome: str | None = None
@@ -119,7 +134,13 @@ class Nota(BaseModel):
     desconto: Decimal | None = None
     tributos_aproximados: Decimal | None = None
     servico: "DadosServico | None" = None
+    composicao_total: ComposicaoTotal | None = None
     avisos: list[str] = Field(default_factory=list)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def soma_itens(self) -> Decimal:
+        return sum((i.valor_total for i in self.itens), Decimal("0.00"))
 
 
 class Premissas(BaseModel):

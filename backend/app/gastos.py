@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from pydantic import BaseModel
 
+from app.formato import brl
 from app.models import Categoria, NotaProcessada
 
 FUSO = timezone(timedelta(hours=-3))  # Brasília, sem horário de verão desde 2019
@@ -67,6 +68,9 @@ class Gastos(BaseModel):
     imposto_federal_estimado: Decimal
     acumulado: Acumulado
     categorias: list[GastoCategoria]
+    # Frete, IPI, ST e outras despesas menos desconto: está no total das notas, mas em nenhum item.
+    # categorias + fora_dos_itens = total.
+    fora_dos_itens: Decimal = ZERO
     precos: list[HistoricoPreco]
     ultimas_notas: list[ResumoNota]
     dica: Dica | None
@@ -107,10 +111,6 @@ def mes_curto(aaaa_mm: str) -> str:
     """'2026-10' -> 'out/2026'."""
     ano, mes = aaaa_mm.split("-")
     return f"{MESES[int(mes) - 1]}/{ano}"
-
-
-def brl(v: Decimal) -> str:
-    return f"R$ {v:.2f}".replace(".", ",")
 
 
 def _chave_produto(nome: str) -> str:
@@ -215,6 +215,7 @@ def calcular_gastos(notas: list[NotaProcessada], mes: str, hoje: datetime) -> Ga
         imposto_federal_estimado=sum((r.impostos.total_hoje for r in atuais if r.impostos), ZERO),
         acumulado=Acumulado(atual=acumular(atuais, ate_dia), anterior=acumular(anteriores, ate_dia_ant)),
         categorias=categorias,
+        fora_dos_itens=total - sum(cat_atual.values(), ZERO),
         precos=[h for _, h in historicos[:10]],
         ultimas_notas=[resumo_nota(r) for r in ordenadas[:5]],
         dica=dica,

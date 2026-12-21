@@ -20,6 +20,7 @@ from app.calculadora.client import (
     ResultadoItem,
 )
 from app.config import Settings
+from app.formato import pct
 from app.impostos.motivos import hoje_sem_debito, motivo_2027
 from app.models import ComparacaoImpostos, ImpostoItem, Item, Nota, Premissas
 
@@ -69,17 +70,39 @@ def premissas_padrao(settings: Settings, regime: str | None = None) -> Premissas
         ibs_uf_2027=settings.ibs_uf_2027,
         ibs_mun_2027=settings.ibs_mun_2027,
         dh_fato_gerador_2027=datetime.fromisoformat(settings.dh_fato_gerador_2027),
-        notas=[
-            "Compara só a parte federal: sai PIS/Cofins, entra CBS (e IBS de teste).",
-            "ICMS não muda em 2027 (cai a partir de 2029 e acaba em 2033), por isso fica fora da conta.",
-            f"PIS/Cofins de hoje: premissa de lojista no {regime.replace('_', ' ')} "
-            f"({REGIMES[regime]}%), salvo quando a NF-e traz o valor.",
-            "Cesta básica e hortifrúti: PIS/Cofins já é zero hoje.",
-            "CBS é cobrada por fora e PIS/Cofins por dentro; aqui as duas incidem sobre o valor pago.",
-            "Imposto Seletivo: na venda do varejo ele já veio embutido da indústria (alíquota ainda sem lei).",
-            "Classificação de cupom feita por IA: estimativa, não cálculo oficial.",
-        ],
+        notas=_notas_base(regime),
     )
+
+
+def _notas_base(regime: str) -> list[str]:
+    return [
+        "Compara só a parte federal: sai PIS/Cofins, entra CBS (e IBS de teste).",
+        "ICMS não muda em 2027 (cai a partir de 2029 e acaba em 2033), por isso fica fora da conta.",
+        f"PIS/Cofins de hoje: premissa de lojista no {regime.replace('_', ' ')} "
+        f"({pct(REGIMES[regime])}), salvo quando a nota traz o valor.",
+        "CBS é cobrada por fora e PIS/Cofins por dentro; aqui as duas incidem sobre o valor pago.",
+    ]
+
+
+def _notas_da_nota(premissas: Premissas, linhas: list[ImpostoItem]) -> list[str]:
+    """Só as notas que valem para os itens desta nota."""
+    codigos = {lin.motivo_2027.codigo for lin in linhas if lin.motivo_2027}
+    fontes = {lin.fonte_classificacao for lin in linhas}
+    notas = list(premissas.notas)
+    if all(lin.fonte_hoje == "nota" for lin in linhas if lin.hoje is not None) and any(lin.hoje is not None for lin in linhas):
+        notas = [n for n in notas if not n.startswith("PIS/Cofins de hoje: premissa")]
+        notas.append("PIS/Cofins de hoje: valores da própria nota.")
+    if codigos & {"cesta_basica", "hortifruti"}:
+        notas.append("Cesta básica e hortifrúti: PIS/Cofins já é zero hoje.")
+    if "exportacao_imune" in codigos:
+        notas.append("Exportação: imune a PIS/Cofins hoje e a CBS/IBS em 2027.")
+    if "seletivo" in codigos:
+        notas.append("Imposto Seletivo: na venda do varejo ele já veio embutido da indústria (alíquota ainda sem lei).")
+    if "ia" in fontes:
+        notas.append("Classificação de cupom feita por IA: estimativa, não cálculo oficial.")
+    if "tabela" in fontes:
+        notas.append("Tratamento de 2027 pelo NCM da nota na tabela oficial da calculadora: estimativa.")
+    return notas
 
 
 def _q(v: Decimal) -> Decimal:
@@ -230,7 +253,7 @@ async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -
                                   "isenção ou imunidade.")
     return ComparacaoImpostos(
         motivo_sem_imposto=motivo_sem_imposto,
-        premissas=premissas,
+        premissas=premissas.model_copy(update={"notas": _notas_da_nota(premissas, linhas)}),
         itens=linhas,
         total_hoje=_q(total_hoje),
         total_2027=_q(total_2027),

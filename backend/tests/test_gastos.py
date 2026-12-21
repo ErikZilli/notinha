@@ -119,3 +119,18 @@ def test_intervalo_historico_cobre_6_meses():
     ini, fim = intervalo_historico("2026-12")
     assert ini == datetime(2026, 7, 1, tzinfo=FUSO)
     assert fim == datetime(2027, 1, 1, tzinfo=FUSO)
+
+
+def test_categorias_mais_fora_dos_itens_fecham_o_total():
+    from datetime import datetime as _dt
+    from decimal import Decimal as D
+
+    from app.gastos import calcular_gastos
+    from app.models import Item, Nota, NotaProcessada
+
+    nota = Nota(origem="xml", total=D("110.00"), data_emissao=_dt.fromisoformat("2026-12-10T10:00:00-03:00"),
+                itens=[Item(numero=1, descricao="FORNO", categoria="outros", valor_total=D("100.00"))])
+    reg = NotaProcessada(id=1, status="processada", nota=nota, criado_em=_dt.fromisoformat("2026-12-10T10:00:00-03:00"))
+    g = calcular_gastos([reg], "2026-12", _dt.fromisoformat("2026-12-20T10:00:00-03:00"))
+    assert g.total == D("110.00") and g.fora_dos_itens == D("10.00")
+    assert sum(c.total for c in g.categorias) + g.fora_dos_itens == g.total
