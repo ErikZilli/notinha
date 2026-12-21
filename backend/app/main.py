@@ -38,6 +38,7 @@ def create_app(
                 settings.provedor_visao, http=cliente,
                 validador=calc if isinstance(calc, CalculadoraClient) else None,
                 ollama_url=settings.ollama_url, ollama_modelo=settings.ollama_modelo,
+                ollama_modelo_texto=settings.ollama_modelo_texto,
                 indice_ncm=settings.indice_ncm,
             ),
             http=cliente,

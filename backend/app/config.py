@@ -18,6 +18,7 @@ class Settings:
     provedor_visao: str = field(default_factory=lambda: os.environ.get("NFIA_PROVEDOR_VISAO", "demo"))
     ollama_url: str = field(default_factory=lambda: os.environ.get("NFIA_OLLAMA_URL", "http://localhost:11434"))
     ollama_modelo: str = field(default_factory=lambda: os.environ.get("NFIA_OLLAMA_MODELO", "qwen2.5vl:7b"))
+    ollama_modelo_texto: str = field(default_factory=lambda: os.environ.get("NFIA_OLLAMA_MODELO_TEXTO", "qwen3:8b"))
     indice_ncm: Path = field(default_factory=lambda: Path(os.environ.get("NFIA_INDICE_NCM", BACKEND_DIR / "data" / "ncm_indice.json")))
     exemplos_dir: Path = field(default_factory=lambda: Path(os.environ.get("NFIA_EXEMPLOS", BACKEND_DIR / "exemplos" / "publicos")))
     regime_padrao: str = field(default_factory=lambda: os.environ.get("NFIA_REGIME_PADRAO", "lucro_real"))

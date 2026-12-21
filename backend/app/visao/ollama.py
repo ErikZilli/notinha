@@ -11,7 +11,8 @@ import httpx
 
 from app.calculadora.client import CalculadoraIndisponivel
 from app.models import Classificacao, Emitente, Item, Nota
-from app.impostos.por_ncm import ncm_compativel
+from app.classificacao.pipeline import ClassificadorNcm
+from app.impostos.por_ncm import ClassificadorPorNcm, ncm_compativel
 from app.visao.base import OpcaoClassificacao
 from app.visao.ncm_busca import IndiceNcm
 
@@ -81,8 +82,9 @@ class ProvedorOllama:
     def __init__(
         self, http: httpx.AsyncClient, validador: ValidadorFiscal,
         base_url: str = URL_PADRAO, modelo: str = MODELO_PADRAO, timeout: float = 300.0,
-        indice: IndiceNcm | None = None,
+        indice: IndiceNcm | None = None, classificador: "ClassificadorNcm | None" = None,
     ) -> None:
+        self._classificador = classificador
         self._http, self._validador = http, validador
         self._base, self.modelo, self._timeout = base_url.rstrip("/"), modelo, timeout
         self._descricoes: dict[str, str] | None = None
@@ -155,6 +157,8 @@ class ProvedorOllama:
         """
         if not itens:
             return []
+        if self._classificador is not None:
+            return await self._classificar_em_camadas(itens)
         if self._indice is None:
             return [None for _ in itens]
         if len(itens) > LOTE:  # lotes pequenos: o 7B corta a resposta quando o prompt fica longo
@@ -183,6 +187,28 @@ class ProvedorOllama:
                                            confianca=round(max(conf, 0.0), 2), motivo=motivo, categoria=cat,
                                            nome=str(c.get("nome") or "").strip()[:80] or None))  # type: ignore[arg-type]
         return resultado
+
+    async def _classificar_em_camadas(self, itens: Sequence[Item]) -> list[Classificacao | None]:
+        """NCM pelas camadas (dicionário, vizinhos, modelo de texto); cClassTrib pela tabela oficial."""
+        assert self._classificador is not None
+        resultados = await self._classificador.classificar([i.descricao for i in itens])
+        tabela = ClassificadorPorNcm(self._validador)  # type: ignore[arg-type]
+        saida: list[Classificacao | None] = []
+        for item, r in zip(itens, resultados, strict=True):
+            if not r.ncm:
+                saida.append(None)
+                continue
+            try:
+                t = await tabela.classificar(r.ncm, item.cfop)
+            except CalculadoraIndisponivel:
+                saida.append(None)
+                continue
+            camada = {"dicionario": "dicionário", "semantica": "busca em notas reais", "modelo": "modelo de texto"}
+            saida.append(Classificacao(
+                ncm=r.ncm, c_class_trib=t.c_class_trib, cst_ibscbs=t.cst_ibscbs, categoria=t.categoria,
+                confianca=round(min(r.confianca, 1.0) * (1.0 if t.confianca >= 0.7 else 0.8), 2),
+                motivo=f"NCM por {camada.get(r.camada or '', 'IA')}: {r.motivo} {t.motivo}".strip()[:300]))
+        return saida
 
     async def _termos_ncm(self, itens: Sequence[Item]) -> dict[int, str]:
         prompt = (
