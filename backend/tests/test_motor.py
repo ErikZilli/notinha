@@ -139,3 +139,19 @@ async def test_premissas_explicam_icms(settings):
     assert res.premissas.cbs_2027 == Decimal("10.4")
     assert res.premissas.ibs_uf_2027 == Decimal("0.05")
     assert res.premissas.ibs_mun_2027 == Decimal("0.05")
+
+
+async def test_servico_nfse_usa_nbs_e_pis_cofins_da_nota(settings, fixture_bytes):
+    from app.parsers.nfse_xml import parse_nfse_xml
+
+    calc = CalcFalsa()
+    nota = parse_nfse_xml(fixture_bytes("nfse/nfse_ficticia_cpf_retencoes.xml"))
+    res = await comparar(nota, calc, premissas_padrao(settings))
+    item = res.itens[0]
+    enviado = calc.operacoes[0].itens[0]
+    assert (enviado.ncm, enviado.nbs, enviado.c_class_trib) == (None, "101011100", "000001")
+    assert item.fonte_classificacao == "padrao"
+    assert item.nbs == "101011100"
+    assert item.hoje == Decimal("36.50")  # PIS 6,50 + Cofins 30,00 da própria nota
+    assert item.ano_2027 == Decimal("105.00")  # CBS 104,00 + IBS 1,00
+    assert any("tributação integral" in a for a in item.avisos)

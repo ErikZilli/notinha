@@ -51,6 +51,7 @@ class Item(BaseModel):
     valor_unitario: Decimal | None = None
     valor_total: Decimal
     ncm: str | None = None
+    nbs: str | None = None  # serviço (NFS-e)
     cfop: str | None = None
     cst_icms: str | None = None
     cst_pis: str | None = None
@@ -60,6 +61,37 @@ class Item(BaseModel):
     v_cofins: Decimal | None = None
     ibscbs: IbsCbs | None = None
     classificacao: Classificacao | None = None
+
+
+class Retencoes(BaseModel):
+    irrf: Decimal | None = None
+    csll: Decimal | None = None
+    cp: Decimal | None = None
+    pis: Decimal | None = None
+    cofins: Decimal | None = None
+    total: Decimal | None = None
+
+
+class DadosServico(BaseModel):
+    """Campos próprios da NFS-e (padrão nacional, leiaute 1.01). CPF do tomador nunca é exposto."""
+
+    codigo_tributacao_nacional: str | None = None
+    descricao_tributacao: str | None = None
+    nbs: str | None = None
+    descricao_nbs: str | None = None
+    municipio_incidencia: str | None = None
+    competencia: str | None = None
+    simples_nacional: bool | None = None
+    tomador_nome: str | None = None
+    tomador_documento: str | None = None
+    iss_base: Decimal | None = None
+    iss_aliquota: Decimal | None = None
+    iss_valor: Decimal | None = None
+    iss_retido: bool | None = None
+    retencoes: Retencoes = Field(default_factory=Retencoes)
+    valor_liquido: Decimal | None = None
+    cbs_informada: Decimal | None = None
+    ibs_informado: Decimal | None = None
 
 
 class Emitente(BaseModel):
@@ -73,7 +105,7 @@ class Emitente(BaseModel):
 
 class Nota(BaseModel):
     origem: Origem
-    modelo: Literal["55", "65"] | None = None
+    modelo: Literal["55", "65", "nfse"] | None = None
     chave: str | None = None
     uf: str | None = None
     numero: str | None = None
@@ -84,6 +116,7 @@ class Nota(BaseModel):
     total: Decimal | None = None
     desconto: Decimal | None = None
     tributos_aproximados: Decimal | None = None
+    servico: "DadosServico | None" = None
     avisos: list[str] = Field(default_factory=list)
 
 
@@ -101,8 +134,9 @@ class ImpostoItem(BaseModel):
     numero: int
     descricao: str
     valor: Decimal
-    fonte_classificacao: Literal["nota", "ia"] | None = None
+    fonte_classificacao: Literal["nota", "ia", "padrao"] | None = None
     ncm: str | None = None
+    nbs: str | None = None
     c_class_trib: str | None = None
     fonte_hoje: Literal["nota", "premissa"] | None = None
     hoje: Decimal | None = None

@@ -114,3 +114,12 @@ async def test_integracao_calculadora_real():
     assert [i.estado for i in res.itens] == ["CALCULO_SIMULADO", "CALCULO_SIMULADO"]
     assert res.itens[0].v_cbs == Decimal("0.00")
     assert res.itens[1].v_cbs == Decimal("1.97")
+
+
+def test_servico_vai_com_nbs_sem_quantidade():
+    op = OperacaoCalculo(id="s", dh_fato_gerador=datetime.fromisoformat("2027-03-10T10:00:00-03:00"), municipio="4113700",
+                         uf="PR", aliquotas=ALIQ, itens=[ItemCalculo(numero=1, ncm=None, nbs="101011100", cst="000",
+                         c_class_trib="000001", base_calculo=Decimal("1000.00"), quantidade=Decimal("1"), unidade="UN")])
+    item = op.para_json()["itens"][0]
+    assert item["nbs"] == "101011100"
+    assert "ncm" not in item and "quantidade" not in item

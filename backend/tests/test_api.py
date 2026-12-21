@@ -209,3 +209,14 @@ def test_exemplo_respeita_regime(client):
     resp = client.post("/notas/exemplo?regime=lucro_presumido")
     assert resp.json()["impostos"]["premissas"]["regime"] == "lucro_presumido"
     assert client.post("/notas/exemplo?regime=xyz").status_code == 422
+
+
+def test_post_xml_nfse(client, fixture_bytes):
+    resp = client.post("/notas/xml", files={"arquivo": ("s.xml", fixture_bytes("nfse/nfse_ficticia_cpf_retencoes.xml"), "application/xml")})
+    assert resp.status_code == 201, resp.text
+    corpo = resp.json()
+    assert corpo["nota"]["modelo"] == "nfse"
+    assert corpo["nota"]["servico"]["iss_valor"] == "50.00"
+    assert corpo["nota"]["servico"]["tomador_documento"] == "CPF oculto"
+    assert "11144477735" not in resp.text
+    assert corpo["impostos"]["itens"][0]["nbs"] == "101011100"

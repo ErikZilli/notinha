@@ -31,14 +31,17 @@ class ImpostoSeletivoItem:
 
 @dataclass(frozen=True)
 class ItemCalculo:
+    """Bem leva ncm; serviço leva nbs."""
+
     numero: int
-    ncm: str
+    ncm: str | None
     cst: str
     c_class_trib: str
     base_calculo: Decimal
     quantidade: Decimal
     unidade: str
     imposto_seletivo: ImpostoSeletivoItem | None = None
+    nbs: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,11 +60,14 @@ class OperacaoCalculo:
             nominais: dict[str, Any] = {
                 "cbs": float(a.cbs), "ibsEstadual": float(a.ibs_uf), "ibsMunicipal": float(a.ibs_mun),
             }
-            corpo: dict[str, Any] = {
-                "numero": i.numero, "ncm": i.ncm, "cst": i.cst, "cClassTrib": i.c_class_trib,
-                "baseCalculo": float(i.base_calculo), "quantidade": float(i.quantidade),
-                "unidade": i.unidade,
-            }
+            corpo: dict[str, Any] = {"numero": i.numero}
+            if i.ncm:
+                corpo["ncm"] = i.ncm
+            else:
+                corpo["nbs"] = i.nbs
+            corpo.update({"cst": i.cst, "cClassTrib": i.c_class_trib, "baseCalculo": float(i.base_calculo)})
+            if i.ncm:
+                corpo.update({"quantidade": float(i.quantidade), "unidade": i.unidade})
             if i.imposto_seletivo is not None:
                 corpo["impostoSeletivo"] = {
                     "cst": i.imposto_seletivo.cst, "cClassTrib": i.imposto_seletivo.c_class_trib,

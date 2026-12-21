@@ -13,7 +13,8 @@ from app.cnpj import consultar_cnpj
 from app.models import Emitente, Nota, NotaProcessada
 from app.parsers.chave import ChaveInvalida, decodificar_chave
 from app.parsers.nfce_qr import QrInvalido, parse_qr_nfce
-from app.parsers.nfe_xml import NotaInvalida, parse_nfe_xml
+from app.parsers.nfe_xml import NotaInvalida
+from app.parsers.xml_nota import parse_xml_nota
 from app.servico import processar
 from app.svrs import ErroSefaz, buscar_nfce_svrs
 from app.visao.demo import ProvedorDemo
@@ -86,7 +87,7 @@ async def post_xml(
 ) -> JSONResponse:
     validar_regime(regime)
     try:
-        nota = parse_nfe_xml(await ler_upload(arquivo))
+        nota = parse_xml_nota(await ler_upload(arquivo))
     except NotaInvalida as exc:
         raise ErroApi(422, "XML inválido", f"Não consegui ler o XML da nota: {exc}.") from exc
     return criado(await processar(ctx(request), nota, regime, usuario.id))

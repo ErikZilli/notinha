@@ -50,10 +50,11 @@ class Calculadora(Protocol):
 
 @dataclass(frozen=True)
 class _Classif:
-    ncm: str
+    ncm: str | None
     cst: str
     c_class_trib: str
     fonte: str
+    nbs: str | None = None
 
 
 def premissas_padrao(settings: Settings, regime: str | None = None) -> Premissas:
@@ -86,6 +87,10 @@ def _q(v: Decimal) -> Decimal:
 
 def _classificacao(item: Item) -> _Classif | None:
     g = item.ibscbs
+    if item.nbs:
+        if g is not None and g.cst and g.c_class_trib:
+            return _Classif(None, g.cst, g.c_class_trib, "nota", nbs=item.nbs)
+        return _Classif(None, "000", "000001", "padrao", nbs=item.nbs)
     if g is not None and g.cst and g.c_class_trib and item.ncm:
         return _Classif(item.ncm, g.cst, g.c_class_trib, "nota")
     c = item.classificacao
@@ -134,11 +139,14 @@ async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -
         else:
             classifs[item.numero] = classif
             linha.fonte_classificacao = classif.fonte  # type: ignore[assignment]
-            linha.ncm, linha.c_class_trib = classif.ncm, classif.c_class_trib
+            linha.ncm, linha.nbs, linha.c_class_trib = classif.ncm, classif.nbs, classif.c_class_trib
+            if classif.fonte == "padrao":
+                linha.avisos.append("Serviço sem grupo IBS/CBS na nota: tratado como tributação integral (000001).")
             para_calcular.append(
                 ItemCalculo(
                     numero=item.numero, ncm=classif.ncm, cst=classif.cst, c_class_trib=classif.c_class_trib,
                     base_calculo=item.valor_total, quantidade=item.quantidade, unidade=item.unidade or "UN",
+                    nbs=classif.nbs,
                 )
             )
         linhas.append(linha)
@@ -164,7 +172,7 @@ async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -
                 faltou_is = [
                     replace(i, imposto_seletivo=IS_VAREJO)
                     for i in para_calcular
-                    if any(e.codigo == ERRO_FALTA_IS for e in resultados.get(i.numero, ResultadoItem(0, "")).erros)
+                    if i.ncm and any(e.codigo == ERRO_FALTA_IS for e in resultados.get(i.numero, ResultadoItem(0, "")).erros)
                 ]
                 if faltou_is:
                     resultados.update(await _calcular(calc, base, faltou_is))
