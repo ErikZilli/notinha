@@ -186,10 +186,13 @@ async def post_chave(request: Request, pedido: PedidoChave, usuario: Usuario = D
 
 
 @router.post("/exemplo", response_model=NotaProcessada)
-async def post_exemplo(request: Request, usuario: Usuario = Depends(usuario_atual)) -> NotaProcessada:
+async def post_exemplo(
+    request: Request, regime: str | None = Query(None), usuario: Usuario = Depends(usuario_atual)
+) -> NotaProcessada:
     """Nota de exemplo do provedor demo. Na conta demo não grava (id null); nas outras, grava."""
+    validar_regime(regime)
     nota = await ProvedorDemo().ler_cupom(b"exemplo", "image/png")
-    return await processar(ctx(request), nota, None, None if usuario.demo else usuario.id, ficticia=True)
+    return await processar(ctx(request), nota, regime, None if usuario.demo else usuario.id, ficticia=True)
 
 
 @router.get("/{id_}", response_model=NotaProcessada)

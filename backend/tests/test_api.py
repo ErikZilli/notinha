@@ -203,3 +203,9 @@ def test_gastos_da_conta_demo(tmp_path):
         assert g["dica"] is not None
         assert len(g["ultimas_notas"]) == 4
         assert c.get("/gastos?mes=2026-13", headers=h).status_code == 422
+
+
+def test_exemplo_respeita_regime(client):
+    resp = client.post("/notas/exemplo?regime=lucro_presumido")
+    assert resp.json()["impostos"]["premissas"]["regime"] == "lucro_presumido"
+    assert client.post("/notas/exemplo?regime=xyz").status_code == 422
