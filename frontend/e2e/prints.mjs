@@ -56,6 +56,12 @@ for (const w of larguras) {
   await page.getByRole("note").filter({ hasText: "conta de demonstração" }).waitFor();
   await page.waitForTimeout(400);
   await foto(page, `app-conta-demo-${w}`);
+  await page.goto("http://localhost:3000/notas");
+  await page.getByRole("button", { name: /^Abrir a nota de / }).first().waitFor();
+  await foto(page, `app-notas-${w}`);
+  await page.goto("http://localhost:3000/nao-existe");
+  await page.getByRole("heading", { name: "Essa página não existe" }).waitFor();
+  await foto(page, `app-404-${w}`);
   await page.goto("http://localhost:3000/ler");
   await page.getByRole("button", { name: /Ler o exemplo: Exportação/ }).click();
   await page.waitForURL(/resultado/);
