@@ -30,6 +30,9 @@ for (const w of larguras) {
   await page.getByRole("heading", { name: /Pronto\./ }).waitFor({ timeout: 20000 });
   await page.waitForTimeout(600);
   await foto(page, `app-ler-${w}`);
+  const galeria = page.getByRole("region", { name: /Teste com uma de verdade/ });
+  await galeria.getByRole("listitem").first().waitFor();
+  await galeria.screenshot({ path: `${out}/app-exemplos-${w}.png` });
   await page.getByRole("button", { name: /Chave de 44 dígitos/ }).click();
   await page.getByRole("button", { name: "NF-e de SP (fictícia)" }).click();
   await page.getByRole("button", { name: "Consultar chave" }).click();
@@ -53,6 +56,11 @@ for (const w of larguras) {
   await page.getByRole("note").filter({ hasText: "conta de demonstração" }).waitFor();
   await page.waitForTimeout(400);
   await foto(page, `app-conta-demo-${w}`);
+  await page.goto("http://localhost:3000/ler");
+  await page.getByRole("button", { name: /Ler o exemplo: Exportação/ }).click();
+  await page.waitForURL(/resultado/);
+  await page.waitForTimeout(1500);
+  await foto(page, `app-resultado-exemplo-${w}`);
   await ctx.close();
 
   // conta de verdade (cadastro novo), com o medidor de força aparecendo

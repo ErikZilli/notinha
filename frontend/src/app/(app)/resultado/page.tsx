@@ -6,7 +6,7 @@ import { CatIcon, Icon } from "@/components/Icons";
 import { useCountTo } from "@/components/useCountTo";
 import { api, ApiError, type NotaResultado, type Regime } from "@/lib/api";
 import { CATEGORIAS, brl, fmtNcm, fmtQtd, pct, r2, toNum } from "@/lib/format";
-import { itensDaNota, juntarNomes, linhaNota, porCategoria, totalDaNota, type ItemVista } from "@/lib/nota";
+import { itensDaNota, juntarNomes, linhaNota, porCategoria, totalDaNota, type ItemVista, SELO_FONTE } from "@/lib/nota";
 import { gravarNotaAtual, useNotaAtual, useSessao } from "@/lib/sessao";
 
 const CHIP: Record<string, [string, string]> = {
@@ -50,6 +50,7 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
   const totalAnimado = useCountTo(total, 700);
   const loja = resultado.nota.emitente.nome ?? "Loja";
 
+  const porIa = itens.some((i) => i.fonte === "ia");
   return (
     <section className="screen" aria-label="Resultado da nota">
       <div className="ph">
@@ -58,7 +59,10 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
           <h1>
             {itens.length} {itens.length === 1 ? "item" : "itens"}, {cats.length} {cats.length === 1 ? "categoria" : "categorias"}
           </h1>
-          <p>Cada item ganhou categoria e classificação fiscal. Os códigos são sugestões da IA.</p>
+          <p>
+            Cada item ganhou categoria e classificação fiscal.{" "}
+            {porIa ? "Os códigos marcados como estimativa são sugestões da IA." : "Os códigos vieram da própria nota."}
+          </p>
         </div>
         <Link className="btn btn-ghost" href="/ler">
           <Icon id="i-scan" size={17} />
@@ -88,13 +92,13 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
         <div className="card">
           <div className="card-t">
             <h2>Itens</h2>
-            <span className="chip est">classificação por IA, estimativa</span>
+            {porIa ? <span className="chip est">classificação por IA, estimativa</span> : <span className="chip ok">NCM da própria nota</span>}
           </div>
           <table className="tbl">
             <thead>
               <tr>
                 <th>Item</th>
-                <th className="hide-sm">NCM sugerido</th>
+                <th className="hide-sm">{porIa ? "NCM sugerido" : "NCM"}</th>
                 <th className="hide-sm">Em 2027</th>
                 <th className="n hide-sm">Imposto federal</th>
                 <th className="n">Valor</th>
@@ -158,12 +162,12 @@ function LinhaItem({ i }: { i: ItemVista }) {
       <td className="hide-sm">
         <div className="ncm">{fmtNcm(i.ncm)}</div>
         {i.confianca !== null ? (
-          <div className="conf" title="confiança da IA">
+          <div className="conf" title="estimativa da IA: confiança">
             <i style={{ ["--w" as string]: `${i.confianca}%` }} />
             {i.confianca}%
           </div>
         ) : (
-          <div className="conf">da nota</div>
+          <div className="conf">{SELO_FONTE[i.fonte]}</div>
         )}
       </td>
       <td className="hide-sm">{chip ? <span className={`chip ${chip[0]}`}>{chip[1]}</span> : <span className="tax-na">sem cálculo</span>}</td>
@@ -187,6 +191,7 @@ function LinhaItem({ i }: { i: ItemVista }) {
 
 function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; itens: ItemVista[]; token: string }) {
   const imp = resultado.impostos;
+  const semConta = imp?.itens_calculados === 0;
   const [mudando, setMudando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [barras, setBarras] = useState(false);
@@ -228,7 +233,13 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
     setErro(null);
     setMudando(true);
     try {
-      gravarNotaAtual(resultado.id === null ? await api.lerExemplo(token, r) : await api.obterNota(token, resultado.id, r));
+      gravarNotaAtual(
+        resultado.id !== null
+          ? await api.obterNota(token, resultado.id, r)
+          : resultado.exemplo_publico
+            ? await api.lerExemploPublico(token, resultado.exemplo_publico, r)
+            : await api.lerExemplo(token, r),
+      );
     } catch (e) {
       setErro(e instanceof ApiError ? e.message : "Não consegui recalcular agora.");
     } finally {
@@ -245,12 +256,12 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
       <div className="tx-cols">
         <div className="tx">
           <span>Hoje (PIS/Cofins)</span>
-          <b data-testid="imposto-hoje">{brl(hoje)}</b>
+          <b data-testid="imposto-hoje" className={semConta ? "tx-sem" : undefined}>{semConta ? "sem cálculo" : brl(hoje)}</b>
           <small>{pct(aliq, 2)} nos itens tributados</small>
         </div>
         <div className="tx y27">
           <span>2027 (CBS + IBS)</span>
-          <b data-testid="imposto-2027">{brl(a27)}</b>
+          <b data-testid="imposto-2027" className={semConta ? "tx-sem" : undefined}>{semConta ? "sem cálculo" : brl(a27)}</b>
           <small>{seletivo.length ? `+ Imposto Seletivo no ${nomesSel.toLowerCase()}` : "CBS + IBS de teste"}</small>
         </div>
       </div>
@@ -271,7 +282,9 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
       <div className="diff">
         <Icon id="i-chart" size={16} style={{ color: dif > 0 ? "#ff9ea1" : "#7fe0ad" }} />
         <span>
-          {dif === 0 ? (
+          {semConta ? (
+            <>Nenhum item desta nota entrou na conta, então não há comparação.</>
+          ) : dif === 0 ? (
             <>Em 2027 esta compra pagaria <b>o mesmo</b> de imposto federal.</>
           ) : (
             <>
@@ -330,7 +343,7 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
             </span>
           </li>
         )}
-        {imp.itens_sem_calculo > 0 && (
+        {imp.itens_sem_calculo > 0 && imp.avisos.length === 0 && (
           <li>
             <span>
               <b>{imp.itens_sem_calculo} {imp.itens_sem_calculo === 1 ? "item ficou" : "itens ficaram"} fora da conta:</b> a calculadora oficial não aceitou a classificação.

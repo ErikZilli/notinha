@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icons";
+import { ExemplosPublicos } from "@/components/ExemplosPublicos";
 import { ChavePainel } from "@/components/ChavePainel";
 import { Leitura } from "@/components/Leitura";
 import { CHAVE_GIRASSOL, CHAVE_SP } from "@/lib/api/fixtures";
@@ -217,6 +218,8 @@ export default function LerNota() {
       ) : (
         <div className="stage" aria-busy="true" />
       )}
+
+      {token && <ExemplosPublicos token={token} />}
     </section>
   );
 }

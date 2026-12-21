@@ -60,7 +60,7 @@ const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g,
 
 function exigirEscritaConta(token: string) {
   const q = quem(token);
-  if (q.usuario.demo || !q.conta) throw new ApiError(403, "A conta de demonstração não pode ser alterada.");
+  if (q.usuario.demo || !q.conta) throw new ApiError(403, "A conta de demonstração não pode ser alterada. Crie sua conta grátis para editar seus dados.");
   return { ...q, conta: q.conta };
 }
 

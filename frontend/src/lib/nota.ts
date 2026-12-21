@@ -1,4 +1,4 @@
-import type { Categoria, ImpostoItem, NotaResultado, Tratamento2027 } from "@/lib/api/types";
+import type { Categoria, FonteClassificacao, ImpostoItem, NotaResultado, Tratamento2027 } from "@/lib/api/types";
 import { CATEGORIAS, fmtData, nomeProduto, partesData, toNum } from "@/lib/format";
 
 /** Item pronto para as telas: junta Item e ImpostoItem pelo campo `numero`. */
@@ -13,7 +13,9 @@ export interface ItemVista {
   unitario: number;
   total: number;
   ncm: string | null;
-  /** 0 a 100, null quando o NCM veio da própria nota */
+  /** de onde veio a classificação (NCM) */
+  fonte: FonteClassificacao;
+  /** 0 a 100, só quando a IA estimou */
   confianca: number | null;
   tratamento: Tratamento2027 | null;
   hoje: number | null;
@@ -28,6 +30,7 @@ export function itensDaNota(r: NotaResultado): ItemVista[] {
     const qtd = toNum(it.quantidade) || 1;
     const total = toNum(it.valor_total);
     const unit = it.valor_unitario != null ? toNum(it.valor_unitario) : total / qtd;
+    const fonte: FonteClassificacao = t?.fonte_classificacao ?? it.classificacao?.fonte ?? (it.classificacao && !it.ncm ? "ia" : "nota");
     return {
       numero: it.numero,
       codigo: it.codigo ?? String(it.numero).padStart(3, "0"),
@@ -39,7 +42,8 @@ export function itensDaNota(r: NotaResultado): ItemVista[] {
       unitario: unit,
       total,
       ncm: it.classificacao?.ncm ?? it.ncm ?? t?.ncm ?? null,
-      confianca: it.classificacao && !it.ncm ? Math.round(it.classificacao.confianca * 100) : null,
+      fonte,
+      confianca: fonte === "ia" && it.classificacao ? Math.round(it.classificacao.confianca * 100) : null,
       tratamento: t?.tratamento_2027 ?? null,
       hoje: t?.hoje != null ? toNum(t.hoje) : null,
       ano2027: t?.ano_2027 != null ? toNum(t.ano_2027) : null,
@@ -84,3 +88,11 @@ export function juntarNomes(itens: ItemVista[]) {
 }
 
 export const nomeCategoria = (c: Categoria) => CATEGORIAS[c].nome;
+
+export const SELO_FONTE: Record<FonteClassificacao, string> = {
+  nota: "da nota",
+  tabela: "pela tabela oficial",
+  ia: "estimativa da IA",
+  usuario: "corrigido por você",
+  padrao: "regra padrão",
+};

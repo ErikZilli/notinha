@@ -30,7 +30,7 @@ const EXEMPLOS = dados as ExemploBruto[];
 
 export const listaExemplos = (): ExemploPublico[] =>
   EXEMPLOS.map(({ id, tipo, titulo, emitente, uf, fonte, fonte_url, destaque, qtd_itens, total }) => ({
-    id, tipo, titulo, emitente, uf, fonte, fonte_url, destaque, qtd_itens, total,
+    id, tipo, titulo, emitente, uf, fonte, fonte_url, destaque, qtd_itens, total, formato: "xml" as const,
   }));
 
 const CESTA = ["1006", "0713", "0401", "0402", "1101", "0803"];
@@ -78,7 +78,7 @@ export function lerExemploMock(id: string, regime: Regime = "lucro_real"): NotaR
       numero: k + 1,
       descricao: i.descricao,
       valor: i.valor_total,
-      fonte_classificacao: "nota",
+      fonte_classificacao: "tabela",
       ncm: i.ncm,
       tratamento_2027: trat,
       hoje: (zero ? 0 : r2(v * taxa)).toFixed(2),

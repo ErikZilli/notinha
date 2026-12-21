@@ -32,6 +32,8 @@ export interface ExemploPublico {
   fonte: string;
   fonte_url?: string | null;
   destaque: string;
+  /** foto (cupom) só aparece quando o servidor roda com IA de visão */
+  formato?: "xml" | "foto";
   qtd_itens?: number | null;
   total?: Decimal | null;
 }
@@ -46,7 +48,11 @@ export type Regime = "lucro_real" | "lucro_presumido";
 export type Categoria = "alimentos" | "bebidas" | "limpeza" | "higiene" | "hortifruti" | "padaria" | "outros";
 export type Tratamento2027 = "zero" | "reduzida" | "padrao" | "seletivo";
 
+/** nota: NCM veio na nota; tabela: NCM da nota cruzado com a tabela oficial (sem IA); ia: estimado pela IA */
+export type FonteClassificacao = "nota" | "tabela" | "ia" | "usuario" | "padrao";
+
 export interface Classificacao {
+  fonte?: FonteClassificacao | null;
   ncm: string;
   c_class_trib: string;
   cst_ibscbs: string;
@@ -110,7 +116,7 @@ export interface ImpostoItem {
   numero: number;
   descricao: string;
   valor: Decimal;
-  fonte_classificacao?: "nota" | "ia" | null;
+  fonte_classificacao?: FonteClassificacao | null;
   ncm?: string | null;
   c_class_trib?: string | null;
   hoje?: Decimal | null;
