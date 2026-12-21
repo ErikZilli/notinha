@@ -15,6 +15,8 @@ export interface ItemVista {
   ncm: string | null;
   /** de onde veio a classificação (NCM) */
   fonte: FonteClassificacao;
+  /** "Corrigido por você em outra nota." quando veio de uma regra da conta */
+  motivo: string | null;
   /** 0 a 100, só quando a IA estimou */
   confianca: number | null;
   tratamento: Tratamento2027 | null;
@@ -43,6 +45,7 @@ export function itensDaNota(r: NotaResultado): ItemVista[] {
       total,
       ncm: it.classificacao?.ncm ?? it.ncm ?? t?.ncm ?? null,
       fonte,
+      motivo: it.classificacao?.motivo ?? null,
       confianca: fonte === "ia" && it.classificacao ? Math.round(it.classificacao.confianca * 100) : null,
       tratamento: t?.tratamento_2027 ?? null,
       hoje: t?.hoje != null ? toNum(t.hoje) : null,

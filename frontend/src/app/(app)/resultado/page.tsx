@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { CatIcon, Icon } from "@/components/Icons";
 import { useCountTo } from "@/components/useCountTo";
 import { api, ApiError, type NotaResultado, type Regime } from "@/lib/api";
-import { CATEGORIAS, brl, fmtNcm, fmtQtd, pct, r2, toNum } from "@/lib/format";
+import { CATEGORIAS, brl, fmtNcm, fmtQtd, nomeProduto, pct, r2, toNum } from "@/lib/format";
+import { AVISO_REGRA, CorrigirItem } from "@/components/CorrigirItem";
 import { itensDaNota, juntarNomes, linhaNota, porCategoria, totalDaNota, type ItemVista, SELO_FONTE } from "@/lib/nota";
 import { gravarNotaAtual, useNotaAtual, useSessao } from "@/lib/sessao";
 
@@ -40,11 +41,15 @@ export default function Resultado() {
       </section>
     );
   }
-  return <ResultadoNota resultado={nota} token={sessao?.token ?? ""} />;
+  return <ResultadoNota resultado={nota} token={sessao?.token ?? ""} demo={sessao?.usuario.demo ?? false} />;
 }
 
-function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: string }) {
+function ResultadoNota({ resultado, token, demo }: { resultado: NotaResultado; token: string; demo: boolean }) {
   const itens = useMemo(() => itensDaNota(resultado), [resultado]);
+  const [editando, setEditando] = useState<ItemVista | null>(null);
+  const [corrigido, setCorrigido] = useState<string | null>(null);
+  const podeCorrigir = !demo && resultado.id !== null && resultado.status === "processada";
+  const notaId = resultado.id;
   const total = totalDaNota(resultado, itens);
   const cats = porCategoria(itens);
   const totalAnimado = useCountTo(total, 700);
@@ -114,14 +119,43 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
             </thead>
             <tbody>
               {itens.map((i) => (
-                <LinhaItem key={i.numero} i={i} />
+                <LinhaItem key={i.numero} i={i} onCorrigir={podeCorrigir ? () => setEditando(i) : undefined} />
               ))}
             </tbody>
           </table>
+          {corrigido ? (
+            <p className="corr-ok" role="status">
+              <Icon id="i-check" size={16} />
+              <span>
+                <b>{corrigido} corrigido.</b> {AVISO_REGRA}
+              </span>
+            </p>
+          ) : (
+            !podeCorrigir && (
+              <p className="corr-dica">
+                {demo
+                  ? "Na conta de demonstração os itens não podem ser corrigidos. Crie sua conta para ajustar nome, categoria e NCM."
+                  : "Esta nota não ficou salva na sua conta, por isso os itens não podem ser corrigidos."}
+              </p>
+            )
+          )}
         </div>
 
         <div className="stackc">
           <CaixaImpostos resultado={resultado} itens={itens} token={token} />
+          {editando && notaId !== null && (
+            <CorrigirItem
+              token={token}
+              notaId={notaId}
+              item={editando}
+              aoFechar={() => setEditando(null)}
+              aoSalvar={(r) => {
+                setCorrigido(nomeProduto(r.nota.itens.find((x) => x.numero === editando.numero)?.nome ?? editando.nome));
+                setEditando(null);
+                gravarNotaAtual(r);
+              }}
+            />
+          )}
 
           <div className="card">
             <div className="card-t">
@@ -152,7 +186,7 @@ function ResultadoNota({ resultado, token }: { resultado: NotaResultado; token: 
   );
 }
 
-function LinhaItem({ i }: { i: ItemVista }) {
+function LinhaItem({ i, onCorrigir }: { i: ItemVista; onCorrigir?: () => void }) {
   const chip = i.tratamento ? CHIP[i.tratamento] : null;
   return (
     <tr>
@@ -164,6 +198,12 @@ function LinhaItem({ i }: { i: ItemVista }) {
             <small>
               {fmtQtd(i.qtd)} {i.unidade === "KG" ? "kg" : "un."} · {CATEGORIAS[i.categoria].nome}
             </small>
+            {onCorrigir && (
+              <button type="button" className="corr-btn" onClick={onCorrigir} aria-label={`Corrigir ${i.nome}`}>
+                <Icon id="i-edit" size={13} />
+                Corrigir
+              </button>
+            )}
           </div>
         </div>
       </td>
@@ -175,7 +215,9 @@ function LinhaItem({ i }: { i: ItemVista }) {
             {i.confianca}%
           </div>
         ) : (
-          <div className="conf">{SELO_FONTE[i.fonte]}</div>
+          <div className={`conf${i.fonte === "usuario" ? " conf-user" : ""}`} title={i.motivo ?? undefined}>
+            {i.fonte === "usuario" && i.motivo?.includes("outra nota") ? "sua regra" : SELO_FONTE[i.fonte]}
+          </div>
         )}
       </td>
       <td className="hide-sm">{chip ? <span className={`chip ${chip[0]}`}>{chip[1]}</span> : <span className="tax-na">sem cálculo</span>}</td>
