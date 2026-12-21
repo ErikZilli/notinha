@@ -9,3 +9,5 @@ markers = [
     "calculadora: precisa da calculadora oficial rodando em localhost:8080",
 ]
 addopts = "-m 'not calculadora'"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
