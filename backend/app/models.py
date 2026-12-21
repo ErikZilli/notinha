@@ -77,3 +77,42 @@ class Nota(BaseModel):
     desconto: Decimal | None = None
     tributos_aproximados: Decimal | None = None
     avisos: list[str] = Field(default_factory=list)
+
+
+class Premissas(BaseModel):
+    regime: str
+    aliquota_pis_cofins: Decimal
+    cbs_2027: Decimal
+    ibs_uf_2027: Decimal
+    ibs_mun_2027: Decimal
+    dh_fato_gerador_2027: datetime
+    notas: list[str] = Field(default_factory=list)
+
+
+class ImpostoItem(BaseModel):
+    numero: int
+    descricao: str
+    valor: Decimal
+    fonte_classificacao: Literal["nota", "ia"] | None = None
+    ncm: str | None = None
+    c_class_trib: str | None = None
+    fonte_hoje: Literal["nota", "premissa"] | None = None
+    hoje: Decimal | None = None
+    cbs: Decimal | None = None
+    ibs: Decimal | None = None
+    imposto_seletivo: Decimal | None = None
+    ano_2027: Decimal | None = None
+    estado_calculadora: str | None = None
+    avisos: list[str] = Field(default_factory=list)
+
+
+class ComparacaoImpostos(BaseModel):
+    estimativa: bool = True
+    premissas: Premissas
+    itens: list[ImpostoItem]
+    total_hoje: Decimal
+    total_2027: Decimal
+    diferenca: Decimal
+    itens_calculados: int
+    itens_sem_calculo: int
+    avisos: list[str] = Field(default_factory=list)

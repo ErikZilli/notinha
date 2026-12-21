@@ -1,0 +1,197 @@
+"""Motor 'parte federal hoje x 2027'.
+
+Hoje: PIS/Cofins (valor da própria NF-e quando houver; senão premissa de regime do lojista).
+2027: CBS + IBS de teste (+ IS) calculados pela calculadora oficial da Receita.
+Totais comparam só itens calculados nos dois lados. Tudo é estimativa.
+"""
+import uuid
+from dataclasses import dataclass, replace
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Protocol
+
+from app.calculadora.client import (
+    AliquotasNominais,
+    CalculadoraIndisponivel,
+    ImpostoSeletivoItem,
+    ItemCalculo,
+    OperacaoCalculo,
+    ResultadoCalculo,
+    ResultadoItem,
+)
+from app.config import Settings
+from app.models import ComparacaoImpostos, ImpostoItem, Item, Nota, Premissas
+
+REGIMES: dict[str, Decimal] = {
+    "lucro_real": Decimal("9.25"),  # 1,65% + 7,6% não cumulativo
+    "lucro_presumido": Decimal("3.65"),  # 0,65% + 3% cumulativo
+}
+# cClassTrib cujos produtos já têm PIS/Cofins zero hoje (cesta básica, hortifrúti e ovos).
+CLASSES_PIS_COFINS_ZERO_HOJE = frozenset({"200003", "200014"})
+# Venda no varejo de bem tributado pelo IS na operação anterior (indústria).
+IS_VAREJO = ImpostoSeletivoItem(cst="200", c_class_trib="200007")
+ERRO_FALTA_IS = "REG-013"
+
+CAPITAIS_IBGE = {
+    "AC": "1200401", "AL": "2704302", "AM": "1302603", "AP": "1600303", "BA": "2927408",
+    "CE": "2304400", "DF": "5300108", "ES": "3205309", "GO": "5208707", "MA": "2111300",
+    "MG": "3106200", "MS": "5002704", "MT": "5103403", "PA": "1501402", "PB": "2507507",
+    "PE": "2611606", "PI": "2211001", "PR": "4106902", "RJ": "3304557", "RN": "2408102",
+    "RO": "1100205", "RR": "1400100", "RS": "4314902", "SC": "4205407", "SE": "2800308",
+    "SP": "3550308", "TO": "1721000",
+}
+CENTAVO = Decimal("0.01")
+ZERO = Decimal("0.00")
+
+
+class Calculadora(Protocol):
+    async def calcular(self, operacao: OperacaoCalculo) -> ResultadoCalculo: ...
+
+
+@dataclass(frozen=True)
+class _Classif:
+    ncm: str
+    cst: str
+    c_class_trib: str
+    fonte: str
+
+
+def premissas_padrao(settings: Settings, regime: str | None = None) -> Premissas:
+    regime = regime or settings.regime_padrao
+    if regime not in REGIMES:
+        raise ValueError(f"regime desconhecido: {regime}; use um de {sorted(REGIMES)}")
+    return Premissas(
+        regime=regime,
+        aliquota_pis_cofins=REGIMES[regime],
+        cbs_2027=settings.cbs_2027,
+        ibs_uf_2027=settings.ibs_uf_2027,
+        ibs_mun_2027=settings.ibs_mun_2027,
+        dh_fato_gerador_2027=datetime.fromisoformat(settings.dh_fato_gerador_2027),
+        notas=[
+            "Compara só a parte federal: sai PIS/Cofins, entra CBS (e IBS de teste).",
+            "ICMS não muda em 2027 (cai a partir de 2029 e acaba em 2033), por isso fica fora da conta.",
+            f"PIS/Cofins de hoje: premissa de lojista no {regime.replace('_', ' ')} "
+            f"({REGIMES[regime]}%), salvo quando a NF-e traz o valor.",
+            "Cesta básica e hortifrúti: PIS/Cofins já é zero hoje.",
+            "CBS é cobrada por fora e PIS/Cofins por dentro; aqui as duas incidem sobre o valor pago.",
+            "Imposto Seletivo: na venda do varejo ele já veio embutido da indústria (alíquota ainda sem lei).",
+            "Classificação de cupom feita por IA: estimativa, não cálculo oficial.",
+        ],
+    )
+
+
+def _q(v: Decimal) -> Decimal:
+    return v.quantize(CENTAVO, rounding=ROUND_HALF_UP)
+
+
+def _classificacao(item: Item) -> _Classif | None:
+    g = item.ibscbs
+    if g is not None and g.cst and g.c_class_trib and item.ncm:
+        return _Classif(item.ncm, g.cst, g.c_class_trib, "nota")
+    c = item.classificacao
+    if c is not None:
+        return _Classif(c.ncm, c.cst_ibscbs, c.c_class_trib, "ia")
+    return None
+
+
+def _hoje(item: Item, classif: _Classif, premissas: Premissas) -> tuple[Decimal, str]:
+    if item.v_pis is not None or item.v_cofins is not None:
+        return _q((item.v_pis or ZERO) + (item.v_cofins or ZERO)), "nota"
+    if classif.c_class_trib in CLASSES_PIS_COFINS_ZERO_HOJE:
+        return ZERO, "premissa"
+    return _q(item.valor_total * premissas.aliquota_pis_cofins / 100), "premissa"
+
+
+async def _calcular(
+    calc: Calculadora, base: OperacaoCalculo, itens: list[ItemCalculo]
+) -> dict[int, ResultadoItem]:
+    res = await calc.calcular(replace(base, itens=itens))
+    return {r.numero: r for r in res.itens}
+
+
+async def comparar(nota: Nota, calc: Calculadora | None, premissas: Premissas) -> ComparacaoImpostos:
+    avisos: list[str] = []
+    linhas: list[ImpostoItem] = []
+    para_calcular: list[ItemCalculo] = []
+    classifs: dict[int, _Classif] = {}
+
+    for item in nota.itens:
+        linha = ImpostoItem(numero=item.numero, descricao=item.descricao, valor=item.valor_total)
+        classif = _classificacao(item)
+        if classif is None:
+            linha.avisos.append("Item sem classificação fiscal (NCM/cClassTrib): fora da comparação.")
+        else:
+            classifs[item.numero] = classif
+            linha.fonte_classificacao = classif.fonte  # type: ignore[assignment]
+            linha.ncm, linha.c_class_trib = classif.ncm, classif.c_class_trib
+            para_calcular.append(
+                ItemCalculo(
+                    numero=item.numero, ncm=classif.ncm, cst=classif.cst, c_class_trib=classif.c_class_trib,
+                    base_calculo=item.valor_total, quantidade=item.quantidade, unidade=item.unidade or "UN",
+                )
+            )
+        linhas.append(linha)
+
+    resultados: dict[int, ResultadoItem] = {}
+    if para_calcular:
+        if calc is None:
+            avisos.append("Calculadora oficial indisponível: valores de 2027 não calculados.")
+        else:
+            uf = nota.emitente.uf or nota.uf or "DF"
+            base = OperacaoCalculo(
+                id=uuid.uuid4().hex,
+                dh_fato_gerador=premissas.dh_fato_gerador_2027,
+                municipio=nota.emitente.municipio_ibge or CAPITAIS_IBGE.get(uf, "5300108"),
+                uf=uf if uf in CAPITAIS_IBGE else "DF",
+                itens=para_calcular,
+                aliquotas=AliquotasNominais(
+                    cbs=premissas.cbs_2027, ibs_uf=premissas.ibs_uf_2027, ibs_mun=premissas.ibs_mun_2027
+                ),
+            )
+            try:
+                resultados = await _calcular(calc, base, para_calcular)
+                faltou_is = [
+                    replace(i, imposto_seletivo=IS_VAREJO)
+                    for i in para_calcular
+                    if any(e.codigo == ERRO_FALTA_IS for e in resultados.get(i.numero, ResultadoItem(0, "")).erros)
+                ]
+                if faltou_is:
+                    resultados.update(await _calcular(calc, base, faltou_is))
+                    linha_por_numero = {lin.numero: lin for lin in linhas}
+                    for i in faltou_is:
+                        linha_por_numero[i.numero].avisos.append(
+                            "Imposto Seletivo: tratado como venda no varejo (IS cobrado na indústria)."
+                        )
+            except CalculadoraIndisponivel as exc:
+                resultados = {}
+                avisos.append(f"Calculadora oficial indisponível: valores de 2027 não calculados ({exc}).")
+
+    total_hoje = total_2027 = ZERO
+    calculados = 0
+    por_numero = {i.numero: i for i in nota.itens}
+    for linha in linhas:
+        r = resultados.get(linha.numero)
+        if r is None:
+            continue
+        linha.estado_calculadora = r.estado
+        if not r.calculado:
+            for e in r.erros:
+                linha.avisos.append(f"Calculadora recusou o item ({e.codigo}): {e.detalhe}")
+            continue
+        linha.cbs, linha.ibs, linha.imposto_seletivo = r.v_cbs, r.v_ibs, r.v_is
+        linha.ano_2027 = _q((r.v_cbs or ZERO) + (r.v_ibs or ZERO) + (r.v_is or ZERO))
+        linha.hoje, linha.fonte_hoje = _hoje(por_numero[linha.numero], classifs[linha.numero], premissas)  # type: ignore[assignment]
+        total_hoje += linha.hoje
+        total_2027 += linha.ano_2027
+        calculados += 1
+
+    return ComparacaoImpostos(
+        premissas=premissas,
+        itens=linhas,
+        total_hoje=_q(total_hoje),
+        total_2027=_q(total_2027),
+        diferenca=_q(total_2027 - total_hoje),
+        itens_calculados=calculados,
+        itens_sem_calculo=len(linhas) - calculados,
+        avisos=avisos,
+    )
