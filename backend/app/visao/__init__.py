@@ -5,7 +5,7 @@ from app.visao.demo import ProvedorDemo
 PROVEDORES_PLANEJADOS = frozenset({"ollama", "anthropic"})
 
 
-def criar_provedor(nome: str) -> ProvedorVisao:
+def criar_provedor(nome: str, settings: object | None = None) -> ProvedorVisao:
     if nome == "demo":
         return ProvedorDemo()
     if nome in PROVEDORES_PLANEJADOS:

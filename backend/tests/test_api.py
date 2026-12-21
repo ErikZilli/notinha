@@ -32,7 +32,13 @@ def pedidos():
 def client(tmp_path, pedidos):
     app = create_app(Settings(db_path=tmp_path / "t.db"), calculadora=CalcFalsa(), http=_svrs_falso(pedidos))
     with TestClient(app) as c:
+        _logar(c)
         yield c
+
+
+def _logar(c: TestClient) -> None:
+    token = c.post("/auth/cadastro", json={"nome": "T", "email": "t@exemplo.com", "senha": "senha-de-teste"}).json()["token"]
+    c.headers.update({"Authorization": f"Bearer {token}"})
 
 
 def test_post_xml_e_get(client, fixture_bytes):
@@ -148,6 +154,36 @@ def test_get_inexistente_404(client):
 def test_calculadora_fora_ainda_salva(tmp_path, fixture_bytes):
     app = create_app(Settings(db_path=tmp_path / "t.db"), calculadora=CalcFora(), http=_svrs_falso([]))
     with TestClient(app) as c:
+        _logar(c)
         resp = c.post("/notas/foto", files={"arquivo": ("c.png", b"\x89PNG", "image/png")})
     assert resp.status_code == 201
     assert any("indisponível" in a for a in resp.json()["impostos"]["avisos"])
+
+
+def test_exemplo_grava_para_usuario_comum(client):
+    resp = client.post("/notas/exemplo")
+    assert resp.status_code == 200
+    assert resp.json()["id"] is not None
+    assert resp.json()["ficticia"] is True
+    assert len(client.get("/notas").json()) == 1
+
+
+def test_exemplo_na_demo_nao_grava(tmp_path):
+    with TestClient(create_app(Settings(db_path=tmp_path / "t.db"), calculadora=CalcFalsa())) as c:
+        token = c.post("/auth/demo").json()["token"]
+        h = {"Authorization": f"Bearer {token}"}
+        antes = len(c.get("/notas", headers=h).json())
+        resp = c.post("/notas/exemplo", headers=h)
+        assert resp.status_code == 200
+        assert resp.json()["id"] is None
+        assert resp.json()["impostos"]["itens_calculados"] == 5
+        assert len(c.get("/notas", headers=h).json()) == antes
+
+
+def test_listar_paginado_com_total(client):
+    for _ in range(3):
+        client.post("/notas/exemplo")
+    resp = client.get("/notas?limite=2&offset=0")
+    assert len(resp.json()) == 2
+    assert resp.headers["x-total-count"] == "3"
+    assert set(resp.json()[0]) == {"id", "loja", "data_emissao", "qtd_itens", "total", "ficticia"}
