@@ -49,9 +49,13 @@ async def main() -> None:
         camadas: list[str] = ["" for _ in base]
         if a.modo == "antes":
             prov = ProvedorOllama(http, calc, indice=IndiceNcm.carregar(RAIZ / "data/ncm_indice.json"))
-            cls = await prov.classificar_itens([Item(numero=i + 1, descricao=d, valor_total=Decimal(1))
-                                                for i, d in enumerate(descricoes)])
-            pred = [c.ncm if c else None for c in cls]
+            itens = [Item(numero=i + 1, descricao=d, valor_total=Decimal(1)) for i, d in enumerate(descricoes)]
+            pred = []
+            for ini in range(0, len(itens), 4):  # lote com resposta quebrada conta como sem classificação
+                try:
+                    pred += [c.ncm if c else None for c in await prov.classificar_itens(itens[ini:ini + 4])]
+                except ValueError:
+                    pred += [None] * len(itens[ini:ini + 4])
         else:
             usar_sem = "sem" in a.modo or a.modo in ("completo", "modelo")
             sem = IndiceSemantico.carregar(RAIZ / "data", Embedder(http)) if usar_sem else None
