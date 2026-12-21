@@ -167,13 +167,21 @@ export default function LerNota() {
           <label htmlFor="chave" className="sr-only">
             Chave de acesso de 44 dígitos
           </label>
-          <input
+          <textarea
             id="chave"
             className="mono"
+            rows={1}
             inputMode="numeric"
             autoComplete="off"
+            spellCheck={false}
             value={chave}
             onChange={(e) => setChave(mascarar(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000"
             aria-describedby="chave-st"
           />

@@ -29,6 +29,17 @@ for (const w of larguras) {
   await page.getByRole("heading", { name: /Pronto\./ }).waitFor({ timeout: 20000 });
   await page.waitForTimeout(600);
   await foto(page, `app-ler-${w}`);
+  await page.getByRole("button", { name: /Chave de 44 dígitos/ }).click();
+  await page.getByRole("button", { name: "NF-e de SP (fictícia)" }).click();
+  await page.getByRole("button", { name: "Consultar chave" }).click();
+  await page.getByRole("region", { name: "O que a chave revela" }).waitFor();
+  await page.waitForTimeout(500);
+  await foto(page, `app-chave-parcial-${w}`);
+  await page.getByRole("button", { name: "NFC-e do RS (fictícia)" }).click();
+  await page.getByRole("button", { name: "Consultar chave" }).click();
+  await page.getByRole("heading", { name: /Pronto\./ }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await foto(page, `app-chave-completa-${w}`);
   await page.getByRole("button", { name: "Ver resultado" }).click();
   await page.waitForURL(/resultado/);
   await page.waitForTimeout(1500);

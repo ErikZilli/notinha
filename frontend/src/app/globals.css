@@ -427,7 +427,8 @@ input{font:inherit;color:inherit}
 /* ===================== chave de acesso ===================== */
 .alts{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kform{align-items:center}
-.kform input{font-size:14px;letter-spacing:.02em;min-width:min(100%,520px)}
+.kform textarea{flex:1;min-width:min(100%,520px);padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:#fbfcff;font-size:14px;letter-spacing:.02em;line-height:1.5;resize:none;field-sizing:content;overflow:hidden}
+.kform textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
 .kf-st{flex-basis:100%;font-size:12.5px;font-weight:600;color:var(--faint);margin:0}
 .kf-st.ok{color:var(--down)}.kf-st.bad{color:var(--up)}
 .kf-ex{flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
