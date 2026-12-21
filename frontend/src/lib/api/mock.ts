@@ -152,6 +152,7 @@ function resumo(n: NotaResultado): NotaResumo {
     qtd_itens: n.nota.itens.length,
     total: n.nota.total ?? "0",
     ficticia: n.ficticia,
+    origem: n.origem,
   };
 }
 
@@ -173,6 +174,42 @@ function gastosDaConta(conta: ContaMock | undefined, mes?: string): Gastos {
     imposto_federal_estimado: r2(notas.reduce((s, n) => s + Number(n.impostos?.total_hoje ?? 0), 0)).toFixed(2),
     categorias: [...porCat].map(([categoria, t]) => ({ categoria: categoria as Gastos["categorias"][number]["categoria"], total: t.toFixed(2), variacao_pct: "0" })),
   };
+}
+
+/**
+ * Demo em meses passados: as notas fictícias só têm o total, então categorias e imposto
+ * seguem a mesma proporção do cupom de exemplo (fictício, mas coerente com os totais).
+ */
+function gastosDemo(mes: string): Gastos {
+  const base = gastosDeResumos(NOTAS_DEMO, new Date(), mes);
+  const ex = notaExemplo(EXEMPLO_ID);
+  const exTotal = Number(ex.nota.total);
+  const parte = new Map<string, number>();
+  for (const it of ex.nota.itens) parte.set(it.categoria ?? "outros", (parte.get(it.categoria ?? "outros") ?? 0) + Number(it.valor_total) / exTotal);
+  const total = Number(base.total);
+  const fatia = (m: string) => {
+    const t = NOTAS_DEMO.filter((n) => n.data_emissao.startsWith(m)).reduce((s, n) => s + Number(n.total), 0);
+    return (c: string) => t * (parte.get(c) ?? 0);
+  };
+  const deste = fatia(base.mes);
+  const anterior = fatia(somarMesIso(base.mes, -1));
+  return {
+    ...base,
+    imposto_federal_estimado: r2(total * (Number(ex.impostos?.total_hoje ?? 0) / exTotal)).toFixed(2),
+    categorias: total
+      ? [...parte.keys()].map((c) => {
+          const v = deste(c);
+          const a = anterior(c);
+          return { categoria: c as Gastos["categorias"][number]["categoria"], total: r2(v).toFixed(2), variacao_pct: (a ? r2((v / a - 1) * 100) : 0).toFixed(2) };
+        })
+      : [],
+  };
+}
+
+function somarMesIso(mes: string, n: number) {
+  const [a, m] = mes.split("-").map(Number);
+  const d = new Date(Date.UTC(a, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 export const mockApi: NotinhaApi = {
@@ -363,7 +400,7 @@ export const mockApi: NotinhaApi = {
     await espera(200);
     const { usuario, conta } = quem(token);
     if (mes && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new ApiError(422, "Mês inválido (use AAAA-MM).");
-    if (usuario.demo) return !mes || mes === GASTOS_DEMO.mes ? GASTOS_DEMO : gastosDeResumos(NOTAS_DEMO, new Date(), mes);
+    if (usuario.demo) return !mes || mes === GASTOS_DEMO.mes ? GASTOS_DEMO : gastosDemo(mes);
     return gastosDaConta(conta, mes);
   },
 

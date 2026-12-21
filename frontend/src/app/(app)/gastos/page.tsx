@@ -1,5 +1,6 @@
 "use client";
 
+import { seloOrigem } from "@/lib/nota";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CatIcon, Icon } from "@/components/Icons";
@@ -210,7 +211,7 @@ function Painel({ g, cabecalho, carregando }: { g: Gastos; cabecalho: React.Reac
           <h2>Por categoria</h2>
           <span className="s">anel = parte do total do mês</span>
         </div>
-        <Aneis g={g} total={total} />
+        {g.categorias.length ? <Aneis g={g} total={total} /> : <p className="tax-na">As notas deste mês não trouxeram itens com categoria.</p>}
       </div>
 
       <div className="g-bot">
@@ -240,7 +241,7 @@ function Painel({ g, cabecalho, carregando }: { g: Gastos; cabecalho: React.Reac
                   <div>
                     <strong>{n.loja}</strong>
                     <small>
-                      {n.qtd_itens} itens{n.ficticia ? " · loja fictícia" : ""}
+                      {n.qtd_itens} itens{seloOrigem(n) ? ` · ${seloOrigem(n)}` : ""}
                     </small>
                   </div>
                   <div className="v">{brl(toNum(n.total))}</div>
