@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.models import Item
+from app.visao.ncm_busca import IndiceNcm
 from app.visao.ollama import LISTA_FECHADA, ProvedorOllama
 
 CUPOM_JSON = {
@@ -77,34 +78,49 @@ async def test_ler_cupom_resposta_invalida_vira_value_error():
             await ProvedorOllama(http, ValidadorFalso()).ler_cupom(b"x", "image/png")
 
 
-async def test_classificar_usa_lista_fechada_e_confere_na_tabela():
-    resposta = {"itens": [
-        {"numero": 1, "ncm": "10063021", "c_class_trib": "200003", "categoria": "alimentos", "confianca": 0.9,
-         "motivo": "Arroz, cesta básica"},
-        {"numero": 2, "ncm": "33051000", "c_class_trib": "200035", "categoria": "higiene", "confianca": 0.8,
-         "motivo": "Shampoo, higiene"},
-        {"numero": 3, "ncm": "12345678", "c_class_trib": "000001", "categoria": "outros", "confianca": 0.4,
-         "motivo": "chute"},
-    ]}
+INDICE = IndiceNcm([
+    {"ncm": "10063021", "folha": "Polido ou brunido", "posicao": "Arroz.", "subitem": "", "capitulo": "Cereais."},
+    {"ncm": "10063011", "folha": "Parboilizado", "posicao": "Arroz.", "subitem": "", "capitulo": "Cereais."},
+    {"ncm": "33051000", "folha": "Xampus", "posicao": "Preparações capilares.", "subitem": "", "capitulo": "Cosméticos"},
+    {"ncm": "34011190", "folha": "Outros", "posicao": "Sabões", "subitem": "", "capitulo": "Sabões"},
+])
+
+
+async def test_classificar_em_tres_passos_de_lista_fechada():
+    respostas = [
+        {"itens": [{"numero": 1, "termos": "arroz polido"}, {"numero": 2, "termos": "xampus preparações capilares"},
+                   {"numero": 3, "termos": "coisa"}]},
+        {"itens": [
+            {"numero": 1, "ncm": "10063021", "confianca": 0.9, "motivo": "Arroz polido."},
+            {"numero": 2, "ncm": "33051000", "confianca": 0.8, "motivo": "Xampu."},
+            {"numero": 3, "ncm": "99999999", "confianca": 0.9, "motivo": "inventado"},  # fora da lista: descartado
+        ]},
+        {"itens": [
+            {"numero": 1, "c_class_trib": "200003", "categoria": "alimentos", "confianca": 0.95, "motivo": "Cesta básica."},
+            {"numero": 2, "c_class_trib": "200035", "categoria": "higiene", "confianca": 0.7, "motivo": "Higiene."},
+        ]},
+    ]
     pedidos = []
     itens = [Item(numero=n, descricao=d, valor_total=Decimal("1")) for n, d in
              [(1, "ARROZ T1 5KG"), (2, "SHAMPOO 350ML"), (3, "COISA ESTRANHA")]]
-    async with _ollama([resposta], pedidos) as http:
-        arroz, shampoo, coisa = await ProvedorOllama(http, ValidadorFalso()).classificar_itens(itens)
+    async with _ollama(respostas, pedidos) as http:
+        arroz, shampoo, coisa = await ProvedorOllama(http, ValidadorFalso(), indice=INDICE).classificar_itens(itens)
 
-    schema = pedidos[0]["format"]
-    enum = schema["properties"]["itens"]["items"]["properties"]["c_class_trib"]["enum"]
-    assert set(enum) == set(LISTA_FECHADA)
-    assert "descrição oficial 200003" in pedidos[0]["messages"][0]["content"]
-
+    assert "10063021" in pedidos[1]["messages"][0]["content"]  # candidatos vieram do índice
+    assert "descrição oficial 200003" in pedidos[2]["messages"][0]["content"]
+    assert pedidos[2]["format"]["properties"]["itens"]["items"]["properties"]["c_class_trib"]["enum"] == LISTA_FECHADA
     assert (arroz.ncm, arroz.c_class_trib, arroz.cst_ibscbs, arroz.confianca) == ("10063021", "200003", "200", 0.9)
     assert arroz.categoria == "alimentos" and arroz.estimativa is True
-    # Par recusado pela tabela: cai para a alíquota padrão, com confiança baixa e motivo explicado.
-    assert (shampoo.c_class_trib, shampoo.cst_ibscbs) == ("000001", "000")
+    # 200035 não vale para 33051000 na tabela: fica a padrão, com confiança baixa.
+    assert (shampoo.ncm, shampoo.c_class_trib, shampoo.cst_ibscbs) == ("33051000", "000001", "000")
     assert shampoo.confianca <= 0.3
-    assert "200035" in shampoo.motivo
-    # NCM que não existe: sem classificação.
     assert coisa is None
+
+
+async def test_classificar_sem_indice_nao_classifica():
+    async with _ollama([], []) as http:
+        res = await ProvedorOllama(http, ValidadorFalso()).classificar_itens([Item(numero=1, descricao="A", valor_total=Decimal(1))])
+    assert res == [None]
 
 
 async def test_classificar_lista_vazia_nao_chama_modelo():

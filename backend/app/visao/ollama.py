@@ -12,6 +12,7 @@ import httpx
 from app.calculadora.client import CalculadoraIndisponivel
 from app.models import Classificacao, Emitente, Item, Nota
 from app.visao.base import OpcaoClassificacao
+from app.visao.ncm_busca import IndiceNcm
 
 MODELO_PADRAO = "qwen2.5vl:7b"
 URL_PADRAO = "http://localhost:11434"
@@ -76,10 +77,13 @@ class ProvedorOllama:
     def __init__(
         self, http: httpx.AsyncClient, validador: ValidadorFiscal,
         base_url: str = URL_PADRAO, modelo: str = MODELO_PADRAO, timeout: float = 300.0,
+        indice: IndiceNcm | None = None,
     ) -> None:
         self._http, self._validador = http, validador
         self._base, self.modelo, self._timeout = base_url.rstrip("/"), modelo, timeout
         self._descricoes: dict[str, str] | None = None
+        self._indice = indice
+        self._cache_validos: dict[str, list[str]] = {}
 
     async def _chat(self, conteudo: str, schema: dict[str, Any], imagem: bytes | None = None) -> dict[str, Any]:
         msg: dict[str, Any] = {"role": "user", "content": conteudo}
@@ -140,53 +144,109 @@ class ProvedorOllama:
     async def classificar_itens(
         self, itens: Sequence[Item], opcoes: Sequence[OpcaoClassificacao] = ()
     ) -> list[Classificacao | None]:
+        """Três passos, todos de listas fechadas:
+        1. o modelo traduz a descrição do cupom para termos da tabela NCM;
+        2. a busca local devolve NCM candidatos da tabela oficial e o modelo escolhe um;
+        3. a calculadora diz quais cClassTrib da lista valem para aquele NCM e o modelo escolhe entre eles.
+        """
         if not itens:
             return []
-        lista = await self._lista()
-        texto_lista = "\n".join(f"- {c}: {d}" for c, d in lista.items())
-        texto_itens = "\n".join(f"{i.numero}. {i.descricao}" for i in itens)
+        if self._indice is None:
+            return [None for _ in itens]
+        termos = await self._termos_ncm(itens)
+        candidatos = {i.numero: self._indice.buscar(f"{i.descricao} {termos.get(i.numero, '')}", 12) for i in itens}
+        escolha_ncm = await self._escolher_ncm(itens, candidatos)
+        validos: dict[int, list[str]] = {}
+        for i in itens:
+            ncm = escolha_ncm.get(i.numero, {}).get("ncm")
+            validos[i.numero] = await self._ccts_validos(ncm) if ncm else []
+        escolha_cct = await self._escolher_cct([i for i in itens if validos[i.numero]], escolha_ncm, validos)
+        resultado: list[Classificacao | None] = []
+        for i in itens:
+            n, c = escolha_ncm.get(i.numero), escolha_cct.get(i.numero)
+            if not n or not c:
+                resultado.append(None)
+                continue
+            conf = min(float(n.get("confianca") or 0), float(c.get("confianca") or 0), 1.0)
+            motivo = f"{n.get('motivo', '').strip()} {c.get('motivo', '').strip()}".strip()[:240] or "sem motivo"
+            cat = c.get("categoria") if c.get("categoria") in CATEGORIAS else "outros"
+            resultado.append(Classificacao(ncm=n["ncm"], c_class_trib=c["c_class_trib"], cst_ibscbs=c["c_class_trib"][:3],
+                                           confianca=round(max(conf, 0.0), 2), motivo=motivo, categoria=cat))  # type: ignore[arg-type]
+        return resultado
+
+    async def _termos_ncm(self, itens: Sequence[Item]) -> dict[int, str]:
         prompt = (
-            "Você é um assistente fiscal brasileiro da reforma tributária (LC 214/2025). Para cada produto de "
-            "supermercado/farmácia abaixo, escolha o NCM (8 dígitos) mais provável e a cClassTrib da CBS/IBS, "
-            "SOMENTE desta lista fechada:\n" + texto_lista + "\n"
-            "Use 000001 quando não houver redução. Anexo I = cesta básica nacional (arroz, feijão, leite, café, "
-            "açúcar, farinhas, massas, pão francês, manteiga, óleo de soja, carnes, ovos...). Anexo XV = hortícolas, "
-            "frutas e ovos. Anexo VII = outros alimentos com redução de 60%. Anexo VIII = higiene pessoal e limpeza "
-            "com redução de 60%. Dê confianca de 0 a 1, motivo curto em português e a categoria.\n"
-            "Produtos:\n" + texto_itens
+            "Para cada produto de cupom fiscal abaixo, escreva de 3 a 8 palavras em português como o produto "
+            "aparece na Tabela NCM (nomenclatura oficial de mercadorias), sem marcas. Exemplos: "
+            "'REFRIG COLA 2L' -> 'águas gaseificadas adicionadas de açúcar refrigerante'; "
+            "'CREME DENTAL' -> 'dentifrícios preparações para higiene bucal'.\n"
+            + "\n".join(f"{i.numero}. {i.descricao}" for i in itens)
         )
         schema = {"type": "object", "properties": {"itens": {"type": "array", "items": {"type": "object", "properties": {
-            "numero": {"type": "integer"},
-            "ncm": {"type": "string", "pattern": "^[0-9]{8}$"},
-            "c_class_trib": {"type": "string", "enum": list(lista)},
-            "categoria": {"type": "string", "enum": CATEGORIAS},
-            "confianca": {"type": "number"},
-            "motivo": {"type": "string"},
-        }, "required": ["numero", "ncm", "c_class_trib", "categoria", "confianca", "motivo"]}}}, "required": ["itens"]}
+            "numero": {"type": "integer"}, "termos": {"type": "string"}}, "required": ["numero", "termos"]}}},
+            "required": ["itens"]}
         dados = await self._chat(prompt, schema)
-        por_numero = {int(r.get("numero", 0)): r for r in dados.get("itens") or [] if isinstance(r, dict)}
-        return [await self._conferir(por_numero.get(i.numero)) for i in itens]
+        return {int(r.get("numero", 0)): str(r.get("termos") or "") for r in dados.get("itens") or [] if isinstance(r, dict)}
 
-    async def _conferir(self, r: dict[str, Any] | None) -> Classificacao | None:
-        """Confere a escolha da IA na tabela oficial; par inválido cai para a alíquota padrão."""
-        if r is None:
-            return None
-        ncm = re.sub(r"\D", "", str(r.get("ncm") or ""))
-        cct = str(r.get("c_class_trib") or "")
-        if len(ncm) != 8 or cct not in LISTA_FECHADA:
-            return None
-        conf = min(max(float(r.get("confianca") or 0), 0.0), 1.0)
-        motivo = str(r.get("motivo") or "").strip()[:200] or "sem motivo"
-        cat = r.get("categoria") if r.get("categoria") in CATEGORIAS else "outros"
-        try:
-            if not await self._validador.ncm_existe(ncm, DATA_TABELAS):
-                return None
-            if not await self._validador.par_valido(ncm, cct, DATA_TABELAS):
-                if cct == PADRAO or not await self._validador.par_valido(ncm, PADRAO, DATA_TABELAS):
-                    return None
-                motivo = f"{motivo} (IA sugeriu {cct}, mas a tabela oficial não vincula o NCM {ncm}: alíquota padrão)"
-                cct, conf = PADRAO, min(conf, 0.3)
-        except CalculadoraIndisponivel:
-            motivo, conf = f"{motivo} (não conferido na tabela oficial)", min(conf, 0.5)
-        return Classificacao(ncm=ncm, c_class_trib=cct, cst_ibscbs=cct[:3], confianca=round(conf, 2),
-                             motivo=motivo, categoria=cat)  # type: ignore[arg-type]
+    async def _escolher_ncm(self, itens: Sequence[Item], candidatos: dict) -> dict[int, dict]:
+        blocos = []
+        for i in itens:
+            opcoes = "\n".join(f"   - {c.ncm}: {c.texto}" for c in candidatos[i.numero]) or "   (nenhum)"
+            blocos.append(f"{i.numero}. {i.descricao}\n{opcoes}")
+        prompt = (
+            "Escolha o NCM certo de cada produto SOMENTE entre as opções listadas abaixo dele (tabela oficial). "
+            "Dê confianca de 0 a 1 e um motivo curto em português. Se nenhuma opção servir, use ncm vazio.\n\n"
+            + "\n\n".join(blocos)
+        )
+        schema = {"type": "object", "properties": {"itens": {"type": "array", "items": {"type": "object", "properties": {
+            "numero": {"type": "integer"}, "ncm": {"type": "string"}, "confianca": {"type": "number"},
+            "motivo": {"type": "string"}}, "required": ["numero", "ncm", "confianca", "motivo"]}}}, "required": ["itens"]}
+        dados = await self._chat(prompt, schema)
+        saida: dict[int, dict] = {}
+        for r in dados.get("itens") or []:
+            if not isinstance(r, dict):
+                continue
+            num, ncm = int(r.get("numero", 0)), re.sub(r"\D", "", str(r.get("ncm") or ""))
+            if ncm in {c.ncm for c in candidatos.get(num, [])}:  # lista fechada: fora dela é descartado
+                saida[num] = {**r, "ncm": ncm}
+        return saida
+
+    async def _ccts_validos(self, ncm: str) -> list[str]:
+        if ncm not in self._cache_validos:
+            try:
+                self._cache_validos[ncm] = [c for c in LISTA_FECHADA if await self._validador.par_valido(ncm, c, DATA_TABELAS)]
+            except CalculadoraIndisponivel:
+                return []
+        return self._cache_validos[ncm]
+
+    async def _escolher_cct(self, itens: Sequence[Item], escolha_ncm: dict, validos: dict) -> dict[int, dict]:
+        if not itens:
+            return {}
+        lista = await self._lista()
+        blocos = []
+        for i in itens:
+            opcoes = "\n".join(f"   - {c}: {lista.get(c, '')}" for c in validos[i.numero])
+            blocos.append(f"{i.numero}. {i.descricao} (NCM {escolha_ncm[i.numero]['ncm']})\n{opcoes}")
+        prompt = (
+            "Reforma tributária (LC 214/2025): escolha a classificação tributária (cClassTrib) da CBS/IBS de cada "
+            "produto SOMENTE entre as opções abaixo dele, que já são as permitidas para o NCM pela tabela oficial. "
+            "000001 = tributação integral, sem redução. Anexo I = cesta básica nacional. Anexo XV = hortícolas, "
+            "frutas e ovos. Anexo VII = outros alimentos (redução de 60%). Anexo VIII = higiene pessoal e limpeza "
+            "(redução de 60%). Medicamentos registrados na Anvisa têm redução. Escolha a redução só se o produto "
+            "for mesmo daquele anexo. Dê categoria, confianca de 0 a 1 e motivo curto.\n\n" + "\n\n".join(blocos)
+        )
+        schema = {"type": "object", "properties": {"itens": {"type": "array", "items": {"type": "object", "properties": {
+            "numero": {"type": "integer"}, "c_class_trib": {"type": "string", "enum": LISTA_FECHADA},
+            "categoria": {"type": "string", "enum": CATEGORIAS}, "confianca": {"type": "number"},
+            "motivo": {"type": "string"}}, "required": ["numero", "c_class_trib", "categoria", "confianca", "motivo"]}}},
+            "required": ["itens"]}
+        dados = await self._chat(prompt, schema)
+        saida: dict[int, dict] = {}
+        for r in dados.get("itens") or []:
+            if isinstance(r, dict) and r.get("c_class_trib") in validos.get(int(r.get("numero", 0)), []):
+                saida[int(r["numero"])] = r
+        for i in itens:  # o modelo escolheu fora das válidas ou pulou: fica a padrão, com confiança baixa
+            if i.numero not in saida and PADRAO in validos[i.numero]:
+                saida[i.numero] = {"c_class_trib": PADRAO, "categoria": "outros", "confianca": 0.3,
+                                   "motivo": "Sem escolha válida da IA: alíquota padrão."}
+        return saida
