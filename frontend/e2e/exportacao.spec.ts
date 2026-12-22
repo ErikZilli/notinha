@@ -52,7 +52,7 @@ test("exportação: selo do motivo, exemplo público e sem imposto nos dois caso
   await expect(cat.locator("div").filter({ hasText: "Outros" }).first()).toContainText("88%");
   await expect(cat.locator(".fora")).toContainText("Frete e outros12%R$ 7.597,02");
   await expect(tela.getByRole("group", { name: "Regime da loja" })).toHaveCount(0);
-  await expect(tela.locator(".tx").first()).toContainText("valores da própria nota");
+  await expect(tela.locator(".tx").first()).toContainText("PIS/Cofins da própria nota");
   await expect(tela.locator(".fora-exp")).toHaveText("O total inclui frete de R$ 7.597,02, que não está nos itens.");
 });
 

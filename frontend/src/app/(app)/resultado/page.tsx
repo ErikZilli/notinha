@@ -291,7 +291,7 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
     return (
       <div className="taxbox">
         <div className="card-t">
-          <h2>Imposto federal: hoje x 2027</h2>
+          <h2>Imposto federal desta compra</h2>
           <span className="chip est">estimativa</span>
         </div>
         <p className="txt-warn">Não deu para calcular os impostos desta nota agora. Os itens continuam salvos.</p>
@@ -349,19 +349,19 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
   return (
     <div className="taxbox" aria-busy={mudando}>
       <div className="card-t">
-        <h2>Imposto federal: hoje x 2027</h2>
+        <h2>Imposto federal desta compra</h2>
         <span className="chip est">estimativa</span>
       </div>
       <div className="tx-cols">
         <div className="tx">
-          <span>Hoje (PIS/Cofins)</span>
+          <span>Hoje</span>
           {semConta ? <b data-testid="imposto-hoje" className="tx-sem">sem cálculo</b> : <Valor data-testid="imposto-hoje" texto={brl(hoje)} />}
-          <small>{hojeDaNota ? "valores da própria nota" : `${pct(aliq, 2)} nos itens tributados`}</small>
+          <small>{hojeDaNota ? "PIS/Cofins da própria nota" : `PIS/Cofins (${pct(aliq, 2)})`}</small>
         </div>
         <div className="tx y27">
-          <span>2027 (CBS + IBS)</span>
+          <span>Em 2027, com a reforma</span>
           {semConta ? <b data-testid="imposto-2027" className="tx-sem">sem cálculo</b> : <Valor data-testid="imposto-2027" texto={brl(a27)} />}
-          <small>{seletivo.length ? `+ Imposto Seletivo no ${nomesSel.toLowerCase()}` : "CBS + IBS de teste"}</small>
+          <small>CBS + IBS</small>
         </div>
       </div>
       <div className="tx-bars" aria-hidden="true">
@@ -397,13 +397,21 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
                 {brl(Math.abs(dif))} a {dif > 0 ? "mais" : "menos"}
               </b>
               {rel !== null && ` (${dif > 0 ? "+" : "-"}${pct(Math.abs(rel))})`}
-              {seletivo.length ? ", sem contar o Imposto Seletivo." : "."}
+              .
+              {seletivo.length > 0 && (
+                <>
+                  {" "}
+                  O Imposto Seletivo {seletivo.length > 1 ? "desses itens" : `do ${nomesSel.toLowerCase()}`} ainda não entra: o valor dele não foi definido em lei.
+                </>
+              )}
             </>
           )}
         </span>
       </div>
       {/* com o PIS/Cofins vindo da própria nota, o regime não muda a conta */}
       {!hojeDaNota && (
+        <>
+        <p className="seg-t">Como a loja paga imposto hoje (muda a conta de hoje):</p>
         <div className="seg" role="group" aria-label="Regime da loja">
           {REGIMES.map((r) => (
             <button key={r.id} type="button" aria-pressed={regime === r.id} disabled={mudando} onClick={() => trocarRegime(r.id)}>
@@ -411,6 +419,7 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
             </button>
           ))}
         </div>
+        </>
       )}
       {erro && (
         <p className="txt-warn" role="alert">
@@ -421,19 +430,19 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
         {imp.premissas.notas.length === 0 && (
           <li>
             <span>
-              <b>Só a parte federal.</b> ICMS não muda em 2027, por isso fica fora da conta.
+              <b>Só imposto federal.</b> O ICMS (estadual) não muda em 2027, então fica de fora.
             </span>
           </li>
         )}
         <li>
           <span>
-            <b>Hoje:</b> {hojeDaNota ? "PIS/Cofins como veio na própria nota." : `PIS/Cofins de ${pct(aliq, 2)} sobre o valor do item.`}
-            {semHoje && ` ${semHoje} já ${qtdSemHoje > 1 ? "saem" : "sai"} sem PIS/Cofins.`}
+            <b>Hoje:</b> {hojeDaNota ? "PIS/Cofins como veio na própria nota." : `PIS/Cofins de ${pct(aliq, 2)} sobre o preço de cada item.`}
+            {semHoje && ` ${semHoje} já não ${qtdSemHoje > 1 ? "pagam" : "paga"} PIS/Cofins.`}
           </span>
         </li>
         <li>
           <span>
-            <b>2027:</b> CBS de {pct(cbs, 2)} + IBS de teste de {pct(ibsUf + ibsMun, 2)} ({pct(ibsUf, 2)} estadual e {pct(ibsMun, 2)} municipal).
+            <b>2027:</b> CBS de {pct(cbs, 2)} + IBS de {pct(ibsUf + ibsMun, 2)} (2027 é o ano de teste do IBS).
           </span>
         </li>
         {[...porMotivo].map(([codigo, m]) => (
@@ -443,13 +452,6 @@ function CaixaImpostos({ resultado, itens, token }: { resultado: NotaResultado; 
             </span>
           </li>
         ))}
-        {nomesSel && (
-          <li>
-            <span>
-              <b>{nomesSel}:</b> soma o Imposto Seletivo, com alíquota ainda não definida em lei.
-            </span>
-          </li>
-        )}
         {imp.itens_sem_calculo > 0 && imp.avisos.length === 0 && (
           <li>
             <span>

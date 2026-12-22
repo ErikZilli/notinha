@@ -214,6 +214,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .diff{display:flex;align-items:center;gap:8px;font-size:13px;color:#c9d0df;margin-top:12px}
 .diff b{color:#fff}
 .seg{display:inline-flex;background:rgba(255,255,255,.07);border-radius:10px;padding:3px;margin-top:16px}
+.seg-t{font-size:12px;color:#aab3c8;margin:16px 0 0}
+.seg-t + .seg{margin-top:6px}
 .seg button{font-size:12px;font-weight:700;color:#aab3c8;padding:6px 10px;border-radius:8px}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--ink)}
 .prem{list-style:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--ink-line);display:grid;gap:8px;font-size:12.5px;color:#aab3c8}
